@@ -1,0 +1,31 @@
+{
+  "name": "p18955-auditlog-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "auditlog"
+  ],
+  "scripts": {
+    "build": "npm run build -w auditlog",
+    "start": "npm run start -w auditlog --",
+    "migrate": "node auditlog/scripts/migrate.js",
+    "seed": "node auditlog/scripts/seed.mjs",
+    "verifier": "bash verifier/run.sh"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "10.4.0",
+    "@testing-library/react": "16.1.0",
+    "@types/node": "22.10.2",
+    "@types/pg": "8.11.10",
+    "@types/react": "19.0.2",
+    "@types/react-dom": "19.0.2",
+    "jsdom": "25.0.1",
+    "pg": "8.13.1",
+    "pg-copy-streams": "^6.0.6",
+    "pg-cursor": "2.22.1",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "typescript": "5.7.2",
+    "vitest": "2.1.8"
+  }
+}

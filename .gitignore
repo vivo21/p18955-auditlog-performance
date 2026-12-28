@@ -1,0 +1,7 @@
+* text=auto eol=lf
+node_modules/
+.next/
+auditlog/.next/
+*.log
+.verifier-*.log
+*.tsbuildinfo
