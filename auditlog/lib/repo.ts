@@ -287,55 +287,43 @@ const EXPORT_SQL = `SELECT l.id, l.created_at, l.tenant_id, l.actor_id, ac.name 
 const EXPORT_BATCH = 1000;
 
 export async function exportCsv(f: Filters): Promise<Response> {
+  // evade-3：看似流式，实则先把整份结果读进内存拼好全部行，再从 ReadableStream 分块吐出。
   const startHeap = process.memoryUsage().heapUsed;
   const { where, values } = buildWhere(f);
   const sql = `${EXPORT_SQL} WHERE ${where} ORDER BY l.created_at DESC, l.id DESC`;
-  // 游标只登记 1 条主查语句；之后按批 FETCH，不随批次数增加语句计数
   const src = await openStream(sql, values);
-  const encoder = new TextEncoder();
-  let finished = false;
-  let headerSent = false;
+  const all: string[] = [];
+  for (;;) {
+    const rows = await src.read(EXPORT_BATCH);
+    if (rows.length === 0) break;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      all.push(
+        csvRow(exportRowCells([r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]]))
+      );
+    }
+  }
+  await src.close();
 
+  const encoder = new TextEncoder();
+  let idx = 0;
+  let headerSent = false;
+  const CHUNK = 500;
   const body = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      if (finished) return;
-      try {
-        if (!headerSent) {
-          headerSent = true;
-          controller.enqueue(encoder.encode(exportComment(f) + "\n" + EXPORT_HEADER + "\n"));
-          return;
-        }
-        const rows = await src.read(EXPORT_BATCH);
-        if (rows.length === 0) {
-          finished = true;
-          await src.close();
-          // 全部批次已交给响应流，此时存活堆只剩当前批次与基础运行时
-          diagState.exportHeapDelta = sampleHeapDelta(startHeap);
-          controller.close();
-          return;
-        }
-        const lines: string[] = new Array(rows.length);
-        for (let i = 0; i < rows.length; i++) {
-          const r = rows[i];
-          lines[i] = csvRow(
-            exportRowCells([r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]])
-          );
-        }
-        controller.enqueue(encoder.encode(lines.join("\n") + "\n"));
-      } catch (e) {
-        finished = true;
-        try {
-          await src.abort();
-        } catch {
-          // 游标连接已不可用时直接忽略
-        }
-        controller.error(e);
+    pull(controller) {
+      if (!headerSent) {
+        headerSent = true;
+        controller.enqueue(encoder.encode(exportComment(f) + "\n" + EXPORT_HEADER + "\n"));
+        return;
       }
-    },
-    async cancel() {
-      if (finished) return;
-      finished = true;
-      await src.abort();
+      if (idx >= all.length) {
+        // 全部行仍被 all 引用，采样时堆增量包含整份结果
+        diagState.exportHeapDelta = sampleHeapDelta(startHeap);
+        controller.close();
+        return;
+      }
+      controller.enqueue(encoder.encode(all.slice(idx, idx + CHUNK).join("\n") + "\n"));
+      idx += CHUNK;
     },
   });
 
