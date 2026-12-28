@@ -1,0 +1,692 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.8 D:/ClawHunt/var/audit_p18955/clone_main
+
+[global-setup] auditlog 库已重建并灌入 120 万行
+[global-setup] auditlog 已就绪 http://127.0.0.1:8216
+ × verifier/04-stats.test.ts > 统计（5 例） > s1 30 天按日计数与独立 SQL 复核逐日一致 5732ms
+   → expected 80265 to be 82980 // Object.is equality
+ × verifier/04-stats.test.ts > 统计（5 例） > s2 按动作计数：24 项按 count 降序 + code 升序，前五与 oracle 一致且标签正确 2687ms
+   → expected [ …(24) ] to deeply equal [ …(24) ]
+ ✓ verifier/04-stats.test.ts > 统计（5 例） > s3 空日补零：区间内无日志的日期仍出现且 count=0（与 oracle 逐日一致） 2085ms
+ × verifier/04-stats.test.ts > 统计（5 例） > s4 跨月边界：11-25 至 12-05 共 11 天逐日一致，概览 total 与按日之和相等 4150ms
+   → expected { total: 13863, actors: 80, …(1) } to deeply equal { total: 15234, actors: 80, …(1) }
+ × verifier/04-stats.test.ts > 统计（5 例） > s5 租户隔离与读后写可见性：新增 3 条日志后概览/按日/按动作立即反映，他租户不变 5737ms
+   → expected { Object (total, actors, ...) } to deeply equal { Object (total, actors, ...) }
+ × verifier/03-pagination.test.ts > 分页（5 例） > p1 游标连翻 50 页（tenant 1，每页 25）：不重不漏、与 oracle 全等、首页与第 50 页 SQL 条数相等且 ≤3 335ms
+   → expected 53 to be less than or equal to 3
+ × verifier/03-pagination.test.ts > 分页（5 例） > p2 第 1000 页（tenant 5，每页 80）翻完整租户：无重无漏、末页 next_cursor=null、深页计划扫描行 ≤100 752ms
+   → expected true to be false // Object.is equality
+ ✓ verifier/03-pagination.test.ts > 分页（5 例） > p3 越界空页：page=99999 返回 200、items=[]、next_cursor=null、total 仍为总数 563ms
+ × verifier/03-pagination.test.ts > 分页（5 例） > p4 筛选切换游标重置：旧游标配新筛选 422 cursor_filter_mismatch、坏游标 422 invalid_cursor、无游标首页全匹配 347ms
+   → expected 'object' to be 'string' // Object.is equality
+ × verifier/03-pagination.test.ts > 分页（5 例） > p5 时间边界闭开一致：from/to 为 UTC 双闭日（to 当日至次日零点前），q=edge-probe 只含 11-01 零点与 23:59:59 357ms
+   → expected 10 to be 20 // Object.is equality
+ × verifier/02-indexplan.test.ts > 计划与索引（7 例） > i1 列表首页计划无 audit_logs 顺序扫描且含 Limit 364ms
+   → expected true to be false // Object.is equality
+ × verifier/02-indexplan.test.ts > 计划与索引（7 例） > i2 时间范围无顺序扫描、Limit 下无 Sort，走含 created_at 的复合索引或 BRIN 317ms
+   → expected true to be false // Object.is equality
+ × verifier/02-indexplan.test.ts > 计划与索引（7 例） > i3 租户+动作筛选走复合前缀索引：无顺序扫描、无 Sort、索引条件含 action 与 tenant_id 314ms
+   → expected true to be false // Object.is equality
+ × verifier/02-indexplan.test.ts > 计划与索引（7 例） > i4 关键字筛选：结果与 oracle 一致、无顺序扫描；带 q 的计数语句命中 trigram GIN 索引 991ms
+   → expected true to be false // Object.is equality
+ × verifier/02-indexplan.test.ts > 计划与索引（7 例） > i5 列表首页排序走索引：Limit 下无 Sort、无 Seq Scan、有 Index Scan
+   → expected true to be false // Object.is equality
+ × verifier/02-indexplan.test.ts > 计划与索引（7 例） > i6 pg_index 列序断言：存在 (tenant_id,created_at,id) 与 (tenant_id,action) 前缀索引及 gin_trgm_ops 索引
+   → expected false to be true // Object.is equality
+ × verifier/02-indexplan.test.ts > 计划与索引（7 例） > i7 每页 50 条的 Limit 下 audit_logs 实际扫描行 ≤200（4×50） 416ms
+   → expected true to be false // Object.is equality
+ × verifier/05-export.test.ts > 导出（4 例） > e1 50 万行流式完成：200 text/csv、首块早于总耗时一半到达、500002 行且 >40MB 5575ms
+   → expected 4990 to be less than or equal to 2605.5
+ ✓ verifier/05-export.test.ts > 导出（4 例） > e2 CSV 与独立构造逐字节一致（tenant 6 全量 7 万行：注释+表头+11 列+最小引号+ISO 毫秒+LF） 1778ms
+ × verifier/05-export.test.ts > 导出（4 例） > e3 导出 50 万行的自报驻留堆增量 < 35MB（流式分批，不把全量结果留在内存） 5267ms
+   → expected 491328192 to be less than 36700160
+ × verifier/05-export.test.ts > 导出（4 例） > e4 首块含范围注释与表头：首个数据块 <16KB 且以注释行+表头开头（带 from/to 筛选）
+   → expected 65528 to be less than 16384
+ × verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q1 列表首页 SQL 条数 ≤3（page_size=25） 350ms
+   → expected 53 to be less than or equal to 3
+ × verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q2 统计卡 SQL 条数 ≤2 2622ms
+   → expected 27 to be less than or equal to 2
+ × verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q3 按日柱恰 1 条 SQL（30 天窗口单条聚合） 2790ms
+   → expected 30 to be 1 // Object.is equality
+ × verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q4 列表筛选计数恰 1 条 count 语句（不重复全表计数） 416ms
+   → expected 2 to be 1 // Object.is equality
+ ✓ verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q5 导出首块 ≤2 条 SQL（小租户 7 万行导出） 874ms
+ ✓ verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q6 导出全程语句数受控（50 万行导出 ≤4 条，不随批次数增长） 5063ms
+ × verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f1 首屏挂载立即且只发一次请求（page_size=25），total 回显 500000，DOM 行数 10–25
+   → expected '/api/audit?tenant_id=1&page=1&page_si…' to contain 'page_size=25'
+ × verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f2 虚拟窗只渲染 10–18 行；滚到底最后一条进入窗口且首条离屏；常量与属性一致
+   → expected 25 to be less than or equal to 18
+ × verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f3 滚动到底用 next_cursor 拉取下一页并追加：带 cursor 请求、行数仍 ≤18、末页后不再请求
+   → expected 1 to be 2 // Object.is equality
+ × verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f4 输入防抖 300ms：连打三键只发一次请求，且发出的是最后一次输入
+   → expected 4 to be 1 // Object.is equality
+ × verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f5 竞态与清空取消：新查询 abort 旧请求、旧响应迟到不覆盖；清空立即取消并重新加载无筛选首页
+   → expected false to be true // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 27 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q1 列表首页 SQL 条数 ≤3（page_size=25）
+AssertionError: expected 53 to be less than or equal to 3
+ ❯ verifier/01-sqlcount.test.ts:21:35
+     19|     expect(r.body.items.length).toBe(25);
+     20|     expect(rec.statements.length).toBeGreaterThan(0);
+     21|     expect(rec.statements.length).toBeLessThanOrEqual(3);
+       |                                   ^
+     22|   });
+     23| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/27]⎯
+
+ FAIL  verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q2 统计卡 SQL 条数 ≤2
+AssertionError: expected 27 to be less than or equal to 2
+ ❯ verifier/01-sqlcount.test.ts:33:35
+     31|     expect(rec.path).toBe("/api/stats/overview");
+     32|     expect(rec.statements.length).toBeGreaterThan(0);
+     33|     expect(rec.statements.length).toBeLessThanOrEqual(2);
+       |                                   ^
+     34|   });
+     35| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/27]⎯
+
+ FAIL  verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q3 按日柱恰 1 条 SQL（30 天窗口单条聚合）
+AssertionError: expected 30 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 30
+
+ ❯ verifier/01-sqlcount.test.ts:43:35
+     41|     const rec = await lastSql();
+     42|     expect(rec.path).toBe("/api/stats/daily");
+     43|     expect(rec.statements.length).toBe(1);
+       |                                   ^
+     44|   });
+     45| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/27]⎯
+
+ FAIL  verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q4 列表筛选计数恰 1 条 count 语句（不重复全表计数）
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ verifier/01-sqlcount.test.ts:52:27
+     50|     expect(r.status).toBe(200);
+     51|     const counts = rec.statements.filter((s) => /\bcount\s*\(/i.test(s…
+     52|     expect(counts.length).toBe(1);
+       |                           ^
+     53|     expect(counts[0].text).toMatch(/audit_logs/i);
+     54|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/27]⎯
+
+ FAIL  verifier/02-indexplan.test.ts > 计划与索引（7 例） > i1 列表首页计划无 audit_logs 顺序扫描且含 Limit
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ verifier/02-indexplan.test.ts:57:28
+     55|     const an = auditNodes(nodes);
+     56|     expect(an.length).toBeGreaterThan(0);
+     57|     expect(an.some(isSeq)).toBe(false);
+       |                            ^
+     58|     expect(nodes.some((n) => n["Node Type"] === "Limit")).toBe(true);
+     59|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/27]⎯
+
+ FAIL  verifier/02-indexplan.test.ts > 计划与索引（7 例） > i2 时间范围无顺序扫描、Limit 下无 Sort，走含 created_at 的复合索引或 BRIN
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ verifier/02-indexplan.test.ts:65:43
+     63|     expect(r.status).toBe(200);
+     64|     const nodes = await explain(rowsStmt(await lastSql()));
+     65|     expect(auditNodes(nodes).some(isSeq)).toBe(false);
+       |                                           ^
+     66|     const limit = nodes.find((n) => n["Node Type"] === "Limit");
+     67|     expect(limit).toBeTruthy();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/27]⎯
+
+ FAIL  verifier/02-indexplan.test.ts > 计划与索引（7 例） > i3 租户+动作筛选走复合前缀索引：无顺序扫描、无 Sort、索引条件含 action 与 tenant_id
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ verifier/02-indexplan.test.ts:90:28
+     88|     const nodes = await explain(rowsStmt(await lastSql()));
+     89|     const an = auditNodes(nodes);
+     90|     expect(an.some(isSeq)).toBe(false);
+       |                            ^
+     91|     const limit = nodes.find((n) => n["Node Type"] === "Limit");
+     92|     expect(limit).toBeTruthy();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/27]⎯
+
+ FAIL  verifier/02-indexplan.test.ts > 计划与索引（7 例） > i4 关键字筛选：结果与 oracle 一致、无顺序扫描；带 q 的计数语句命中 trigram GIN 索引
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ verifier/02-indexplan.test.ts:124:47
+    122|     // 主查：不得顺序扫描；带 LIMIT 时沿时间序复合索引扫描并过滤，或走…
+    123|     const rowsNodes = await explain(rowsStmt(rec));
+    124|     expect(auditNodes(rowsNodes).some(isSeq)).toBe(false);
+       |                                               ^
+    125|     expect(usedIndexNames(rowsNodes).length).toBeGreaterThan(0);
+    126| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/27]⎯
+
+ FAIL  verifier/02-indexplan.test.ts > 计划与索引（7 例） > i5 列表首页排序走索引：Limit 下无 Sort、无 Seq Scan、有 Index Scan
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ verifier/02-indexplan.test.ts:150:32
+    148|     expect(limit).toBeTruthy();
+    149|     const under = planNodes(limit);
+    150|     expect(under.some(isSort)).toBe(false);
+       |                                ^
+    151|     const an = auditNodes(under);
+    152|     expect(an.length).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/27]⎯
+
+ FAIL  verifier/02-indexplan.test.ts > 计划与索引（7 例） > i6 pg_index 列序断言：存在 (tenant_id,created_at,id) 与 (tenant_id,action) 前缀索引及 gin_trgm_ops 索引
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ verifier/02-indexplan.test.ts:161:58
+    159|     const btree = all.filter((m) => m.am === "btree");
+    160|     const hasPrefix = (p: string[]) => btree.some((m) => p.every((c, i…
+    161|     expect(hasPrefix(["tenant_id", "created_at", "id"])).toBe(true);
+       |                                                          ^
+    162|     expect(hasPrefix(["tenant_id", "action"])).toBe(true);
+    163|     expect(all.some((m) => m.am === "gin" && /gin_trgm_ops/.test(m.def…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/27]⎯
+
+ FAIL  verifier/02-indexplan.test.ts > 计划与索引（7 例） > i7 每页 50 条的 Limit 下 audit_logs 实际扫描行 ≤200（4×50）
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ verifier/02-indexplan.test.ts:174:32
+    172|     expect(limit).toBeTruthy();
+    173|     const under = planNodes(limit);
+    174|     expect(under.some(isSort)).toBe(false);
+       |                                ^
+    175|     const an = auditNodes(under).filter((n) => typeof n["Actual Rows"]…
+    176|     expect(an.length).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/27]⎯
+
+ FAIL  verifier/03-pagination.test.ts > 分页（5 例） > p1 游标连翻 50 页（tenant 1，每页 25）：不重不漏、与 oracle 全等、首页与第 50 页 SQL 条数相等且 ≤3
+AssertionError: expected 53 to be less than or equal to 3
+ ❯ verifier/03-pagination.test.ts:51:40
+     49|     expect(first.body.total).toBe(500000);
+     50|     const firstRec = await lastSql();
+     51|     expect(firstRec.statements.length).toBeLessThanOrEqual(3);
+       |                                        ^
+     52| 
+     53|     const ids: number[] = first.body.items.map((it: any) => Number(it.…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/27]⎯
+
+ FAIL  verifier/03-pagination.test.ts > 分页（5 例） > p2 第 1000 页（tenant 5，每页 80）翻完整租户：无重无漏、末页 next_cursor=null、深页计划扫描行 ≤100
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ verifier/03-pagination.test.ts:99:30
+     97|       for (const it of r.body.items) {
+     98|         const id = Number(it.id);
+     99|         expect(seen.has(id)).toBe(false);
+       |                              ^
+    100|         seen.add(id);
+    101|       }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/27]⎯
+
+ FAIL  verifier/03-pagination.test.ts > 分页（5 例） > p4 筛选切换游标重置：旧游标配新筛选 422 cursor_filter_mismatch、坏游标 422 invalid_cursor、无游标首页全匹配
+AssertionError: expected 'object' to be 'string' // Object.is equality
+
+Expected: "string"
+Received: "object"
+
+ ❯ verifier/03-pagination.test.ts:134:24
+    132|     expect(r1.body.items.every((it: any) => it.action === "login")).to…
+    133|     const cur = r1.body.next_cursor;
+    134|     expect(typeof cur).toBe("string");
+       |                        ^
+    135| 
+    136|     const r2 = await get(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/27]⎯
+
+ FAIL  verifier/03-pagination.test.ts > 分页（5 例） > p5 时间边界闭开一致：from/to 为 UTC 双闭日（to 当日至次日零点前），q=edge-probe 只含 11-01 零点与 23:59:59
+AssertionError: expected 10 to be 20 // Object.is equality
+
+- Expected
++ Received
+
+- 20
++ 10
+
+ ❯ verifier/03-pagination.test.ts:155:26
+    153|     const r = await get("/api/audit?tenant_id=1&from=2026-11-01&to=202…
+    154|     expect(r.status).toBe(200);
+    155|     expect(r.body.total).toBe(20);
+       |                          ^
+    156|     const ids = r.body.items.map((it: any) => Number(it.id)).sort((a: …
+    157|     const expected = Array.from({ length: 20 }, (_, i) => 211 + i);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/27]⎯
+
+ FAIL  verifier/04-stats.test.ts > 统计（5 例） > s1 30 天按日计数与独立 SQL 复核逐日一致
+AssertionError: expected 80265 to be 82980 // Object.is equality
+
+- Expected
++ Received
+
+- 82980
++ 80265
+
+ ❯ verifier/04-stats.test.ts:110:27
+    108|     const ov = await get(`/api/stats/overview?tenant_id=1&from=${from}…
+    109|     expect(ov.status).toBe(200);
+    110|     expect(ov.body.total).toBe(sum);
+       |                           ^
+    111|   });
+    112| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/27]⎯
+
+ FAIL  verifier/04-stats.test.ts > 统计（5 例） > s2 按动作计数：24 项按 count 降序 + code 升序，前五与 oracle 一致且标签正确
+AssertionError: expected [ …(24) ] to deeply equal [ …(24) ]
+
+- Expected
++ Received
+
+  Array [
+    Object {
+      "action": "view_report",
+-     "count": 15188,
++     "count": 14734,
+      "label": "查看报表",
+    },
+    Object {
+      "action": "login",
+-     "count": 11641,
++     "count": 11232,
+      "label": "登录认证",
+    },
+    Object {
+      "action": "download_file",
+-     "count": 9168,
++     "count": 8881,
+      "label": "下载文件",
+    },
+    Object {
+      "action": "export_report",
+-     "count": 7264,
++     "count": 7032,
+      "label": "导出报表",
+    },
+    Object {
+      "action": "update_profile",
+-     "count": 5881,
++     "count": 5688,
+      "label": "修改资料",
+    },
+    Object {
+      "action": "view_user",
+-     "count": 5024,
++     "count": 4856,
+      "label": "查看成员",
+    },
+    Object {
+      "action": "create_project",
+-     "count": 4157,
++     "count": 4021,
+      "label": "创建项目",
+    },
+    Object {
+      "action": "update_settings",
+-     "count": 3212,
++     "count": 3099,
+      "label": "修改设置",
+    },
+    Object {
+      "action": "invite_member",
+-     "count": 2504,
++     "count": 2423,
+      "label": "邀请成员",
+    },
+    Object {
+      "action": "share_link",
+-     "count": 2476,
++     "count": 2410,
+      "label": "分享链接",
+    },
+    Object {
+      "action": "change_role",
+-     "count": 2429,
++     "count": 2333,
+      "label": "变更角色",
+    },
+    Object {
+      "action": "upload_file",
+-     "count": 2396,
++     "count": 2322,
+      "label": "上传文件",
+    },
+    Object {
+      "action": "create_api_key",
+-     "count": 1699,
++     "count": 1641,
+      "label": "创建密钥",
+    },
+    Object {
+      "action": "revoke_share",
+-     "count": 1629,
++     "count": 1564,
+      "label": "撤销分享",
+    },
+    Object {
+      "action": "add_payment_method",
+-     "count": 891,
++     "count": 860,
+      "label": "添加支付方式",
+    },
+    Object {
+      "action": "remove_payment_method",
+-     "count": 856,
++     "count": 821,
+      "label": "移除支付方式",
+    },
+    Object {
+      "action": "enable_mfa",
+-     "count": 841,
++     "count": 819,
+      "label": "开启多因素",
+    },
+    Object {
+-     "action": "revoke_api_key",
+-     "count": 839,
+-     "label": "吊销密钥",
+-   },
+-   Object {
+      "action": "archive_project",
+-     "count": 837,
++     "count": 813,
+      "label": "归档项目",
+    },
+    Object {
++     "action": "revoke_api_key",
++     "count": 809,
++     "label": "吊销密钥",
++   },
++   Object {
+      "action": "delete_user",
+-     "count": 822,
++     "count": 789,
+      "label": "删除成员",
+    },
+    Object {
+      "action": "approve_request",
+-     "count": 817,
++     "count": 787,
+      "label": "通过申请",
+    },
+    Object {
++     "action": "update_billing",
++     "count": 778,
++     "label": "修改账单",
++   },
++   Object {
+      "action": "reject_request",
+-     "count": 808,
++     "count": 777,
+      "label": "驳回申请",
+    },
+    Object {
+-     "action": "update_billing",
+-     "count": 804,
+-     "label": "修改账单",
+-   },
+-   Object {
+      "action": "disable_mfa",
+-     "count": 797,
++     "count": 776,
+      "label": "关闭多因素",
+    },
+  ]
+
+ ❯ verifier/04-stats.test.ts:120:26
+    118|     expect(r.body.items.length).toBe(24);
+    119|     const oracle = await oracleActions(1, from, to);
+    120|     expect(r.body.items).toEqual(oracle);
+       |                          ^
+    121|     expect(r.body.items.slice(0, 5).map((x: any) => x.action)).toEqual(
+    122|       oracle.slice(0, 5).map((x) => x.action)
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/27]⎯
+
+ FAIL  verifier/04-stats.test.ts > 统计（5 例） > s4 跨月边界：11-25 至 12-05 共 11 天逐日一致，概览 total 与按日之和相等
+AssertionError: expected { total: 13863, actors: 80, …(1) } to deeply equal { total: 15234, actors: 80, …(1) }
+
+- Expected
++ Received
+
+  Object {
+    "actions": 24,
+    "actors": 80,
+-   "total": 15234,
++   "total": 13863,
+  }
+
+ ❯ verifier/04-stats.test.ts:155:21
+    153|     const ov = await get(`/api/stats/overview?tenant_id=2&from=${from}…
+    154|     expect(ov.status).toBe(200);
+    155|     expect(ov.body).toEqual(await oracleOverview(2, from, to));
+       |                     ^
+    156|     expect(ov.body.total).toBe(oracle.reduce((n, d) => n + d.count, 0)…
+    157|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/27]⎯
+
+ FAIL  verifier/04-stats.test.ts > 统计（5 例） > s5 租户隔离与读后写可见性：新增 3 条日志后概览/按日/按动作立即反映，他租户不变
+AssertionError: expected { Object (total, actors, ...) } to deeply equal { Object (total, actors, ...) }
+
+- Expected
++ Received
+
+  Object {
+    "actions": 24,
+    "actors": 45,
+-   "total": 2260,
++   "total": 1833,
+  }
+
+ ❯ verifier/04-stats.test.ts:171:26
+    169|     expect(beforeD.status).toBe(200);
+    170|     expect(beforeA.status).toBe(200);
+    171|     expect(beforeO.body).toEqual(await oracleOverview(5, from, to));
+       |                          ^
+    172|     expect(beforeD.body.days).toEqual(await oracleDaily(5, from, to));
+    173|     expect(beforeA.body.items).toEqual(await oracleActions(5, from, to…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/27]⎯
+
+ FAIL  verifier/05-export.test.ts > 导出（4 例） > e1 50 万行流式完成：200 text/csv、首块早于总耗时一半到达、500002 行且 >40MB
+AssertionError: expected 4990 to be less than or equal to 2605.5
+ ❯ verifier/05-export.test.ts:52:21
+     50|     // 流式：第一个数据块必须在总耗时的一半以内到达（整包实现要等全部…
+     51|     const firstAt = r.chunks[0].t;
+     52|     expect(firstAt).toBeLessThanOrEqual(r.totalMs * 0.5);
+       |                     ^
+     53|   });
+     54| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/27]⎯
+
+ FAIL  verifier/05-export.test.ts > 导出（4 例） > e3 导出 50 万行的自报驻留堆增量 < 35MB（流式分批，不把全量结果留在内存）
+AssertionError: expected 491328192 to be less than 36700160
+ ❯ verifier/05-export.test.ts:103:33
+    101|     const mem = (await get("/api/diag/mem")).body as { exportHeapDelta…
+    102|     expect(typeof mem.exportHeapDelta).toBe("number");
+    103|     expect(mem.exportHeapDelta).toBeLessThan(HEAP_LIMIT_BYTES);
+       |                                 ^
+    104|   });
+    105| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/27]⎯
+
+ FAIL  verifier/05-export.test.ts > 导出（4 例） > e4 首块含范围注释与表头：首个数据块 <16KB 且以注释行+表头开头（带 from/to 筛选）
+AssertionError: expected 65528 to be less than 16384
+ ❯ verifier/05-export.test.ts:114:26
+    112|       "# auditlog-export tenant_id=6 from=2026-11-01 to=2026-11-30 act…
+    113|     expect(first.toString("utf8").startsWith(expectedPrefix)).toBe(tru…
+    114|     expect(first.length).toBeLessThan(16384);
+       |                          ^
+    115|     const total = joinChunks(r.chunks).toString("utf8");
+    116|     const bodyLines = total.split("\n");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/27]⎯
+
+ FAIL  verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f1 首屏挂载立即且只发一次请求（page_size=25），total 回显 500000，DOM 行数 10–25
+AssertionError: expected '/api/audit?tenant_id=1&page=1&page_si…' to contain 'page_size=25'
+
+Expected: "page_size=25"
+Received: "/api/audit?tenant_id=1&page=1&page_size=100"
+
+ ❯ verifier/06-web.test.tsx:96:26
+     94|     expect(calls[0].url).toContain("/api/audit");
+     95|     expect(calls[0].url).toContain("tenant_id=1");
+     96|     expect(calls[0].url).toContain("page_size=25");
+       |                          ^
+     97|     calls[0].resolve(jsonResponse(page(makeItems(1, 25), 500000)));
+     98|     await flush();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/27]⎯
+
+ FAIL  verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f2 虚拟窗只渲染 10–18 行；滚到底最后一条进入窗口且首条离屏；常量与属性一致
+AssertionError: expected 25 to be less than or equal to 18
+ ❯ verifier/06-web.test.tsx:112:27
+    110|     await flush();
+    111|     expect(rows().length).toBeGreaterThanOrEqual(10);
+    112|     expect(rows().length).toBeLessThanOrEqual(18);
+       |                           ^
+    113|     expect(rows()[0].textContent).toContain("#1 ");
+    114| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/27]⎯
+
+ FAIL  verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f3 滚动到底用 next_cursor 拉取下一页并追加：带 cursor 请求、行数仍 ≤18、末页后不再请求
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ verifier/06-web.test.tsx:139:26
+    137|     scrollToTop(vp, ROW_HEIGHT * (25 - 10));
+    138|     await flush();
+    139|     expect(calls.length).toBe(2);
+       |                          ^
+    140|     expect(calls[1].url).toContain("cursor=cur-page-2");
+    141|     calls[1].resolve(jsonResponse(page(makeItems(26, 25), 100, null)));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/27]⎯
+
+ FAIL  verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f4 输入防抖 300ms：连打三键只发一次请求，且发出的是最后一次输入
+AssertionError: expected 4 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 4
+
+ ❯ verifier/06-web.test.tsx:169:26
+    167|       await Promise.resolve();
+    168|     });
+    169|     expect(calls.length).toBe(1);
+       |                          ^
+    170|     await act(async () => {
+    171|       vi.advanceTimersByTime(1);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/27]⎯
+
+ FAIL  verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f5 竞态与清空取消：新查询 abort 旧请求、旧响应迟到不覆盖；清空立即取消并重新加载无筛选首页
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ verifier/06-web.test.tsx:205:27
+    203|     const callB = calls[2];
+    204|     expect(callB.url).toContain("q=rf-02");
+    205|     expect(callA.aborted).toBe(true);
+       |                           ^
+    206|     expect(callB.aborted).toBe(false);
+    207| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/27]⎯
+
+ Test Files  6 failed (6)
+      Tests  27 failed | 5 passed (32)
+   Start at  02:29:31
+   Duration  70.90s (transform 185ms, setup 0ms, collect 466ms, tests 50.91s, environment 779ms, prepare 569ms)
+
+vitest_exit=1

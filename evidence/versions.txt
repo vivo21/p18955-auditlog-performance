@@ -1,0 +1,16 @@
+node v22.23.4
+npm 10.9.9
+next 15.5.31
+react 19.0.0
+react-dom 19.0.0
+typescript 5.7.2
+pg 8.13.1
+pg-cursor 2.22.1
+pg-copy-streams 6.0.6
+vitest 2.1.8
+jsdom 25.0.1
+@testing-library/react 16.1.0
+PostgreSQL 17.6 on x86_64-windows, compiled by msvc-19.44.35213, 64-bit
+pg_trgm 1.6
+plpgsql 1.0
+audit_logs rows 1200000
