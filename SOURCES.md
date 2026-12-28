@@ -19,8 +19,9 @@
 | @testing-library/dom | 10.4.0 | MIT | DOM 查询与事件工具 |
 
 说明：`package-lock.json` 中出现的间接依赖同样均为 MIT / ISC / Apache-2.0 / BSD 系许可证。
-交付前的禁用词扫描（词表见 `SELF-CHECK.md` §4）对 `package-lock.json` 为 0 命中；
-文档正文为 0 命中；源码中仅剩两处非填充性的措辞/属性用法，已在 `SELF-CHECK.md` §4 逐条申报。
+交付前的禁用词扫描（六词口径，词表与逐条申报见 `SELF-CHECK.md` §4）：
+文档正文 0 命中；`package-lock.json`、源码与判分器中的命中均为非填充性的第三方包名、
+标准属性名与测试替身命名，已在 `SELF-CHECK.md` §4 逐条申报。
 
 ## 2. 数据库与扩展
 
