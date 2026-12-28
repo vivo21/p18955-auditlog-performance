@@ -1,0 +1,44 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.8 [39m[90mD:/ClawHunt/deliverables/p18955-auditlog-performance[39m
+
+[global-setup] auditlog 库已重建并灌入 120 万行
+[global-setup] auditlog 已就绪 http://127.0.0.1:8216
+ [32m✓[39m verifier/04-stats.test.ts[2m > [22m统计（5 例）[2m > [22ms1 30 天按日计数与独立 SQL 复核逐日一致[33m 35603[2mms[22m[39m
+ [32m✓[39m verifier/04-stats.test.ts[2m > [22m统计（5 例）[2m > [22ms2 按动作计数：24 项按 count 降序 + code 升序，前五与 oracle 一致且标签正确[33m 8186[2mms[22m[39m
+ [32m✓[39m verifier/04-stats.test.ts[2m > [22m统计（5 例）[2m > [22ms3 空日补零：区间内无日志的日期仍出现且 count=0（与 oracle 逐日一致）
+ [32m✓[39m verifier/04-stats.test.ts[2m > [22m统计（5 例）[2m > [22ms4 跨月边界：11-25 至 12-05 共 11 天逐日一致，概览 total 与按日之和相等[33m 595[2mms[22m[39m
+ [32m✓[39m verifier/04-stats.test.ts[2m > [22m统计（5 例）[2m > [22ms5 租户隔离与读后写可见性：新增 3 条日志后概览/按日/按动作立即反映，他租户不变[33m 611[2mms[22m[39m
+ [32m✓[39m verifier/03-pagination.test.ts[2m > [22m分页（5 例）[2m > [22mp1 游标连翻 50 页（tenant 1，每页 25）：不重不漏、与 oracle 全等、首页与第 50 页 SQL 条数相等且 ≤3[33m 21313[2mms[22m[39m
+ [32m✓[39m verifier/03-pagination.test.ts[2m > [22m分页（5 例）[2m > [22mp2 第 1000 页（tenant 5，每页 80）翻完整租户：无重无漏、末页 next_cursor=null、深页计划扫描行 ≤100[33m 23178[2mms[22m[39m
+ [32m✓[39m verifier/03-pagination.test.ts[2m > [22m分页（5 例）[2m > [22mp3 越界空页：page=99999 返回 200、items=[]、next_cursor=null、total 仍为总数
+ [32m✓[39m verifier/03-pagination.test.ts[2m > [22m分页（5 例）[2m > [22mp4 筛选切换游标重置：旧游标配新筛选 422 cursor_filter_mismatch、坏游标 422 invalid_cursor、无游标首页全匹配
+ [32m✓[39m verifier/03-pagination.test.ts[2m > [22m分页（5 例）[2m > [22mp5 时间边界闭开一致：from/to 为 UTC 双闭日（to 当日至次日零点前），q=edge-probe 只含 11-01 零点与 23:59:59
+ [32m✓[39m verifier/02-indexplan.test.ts[2m > [22m计划与索引（7 例）[2m > [22mi1 列表首页计划无 audit_logs 顺序扫描且含 Limit
+ [32m✓[39m verifier/02-indexplan.test.ts[2m > [22m计划与索引（7 例）[2m > [22mi2 时间范围无顺序扫描、Limit 下无 Sort，走含 created_at 的复合索引或 BRIN
+ [32m✓[39m verifier/02-indexplan.test.ts[2m > [22m计划与索引（7 例）[2m > [22mi3 租户+动作筛选走复合前缀索引：无顺序扫描、无 Sort、索引条件含 action 与 tenant_id
+ [32m✓[39m verifier/02-indexplan.test.ts[2m > [22m计划与索引（7 例）[2m > [22mi4 关键字筛选命中 trigram GIN 索引，无顺序扫描，且结果与 oracle 一致
+ [32m✓[39m verifier/02-indexplan.test.ts[2m > [22m计划与索引（7 例）[2m > [22mi5 列表首页排序走索引：Limit 下无 Sort、无 Seq Scan、有 Index Scan
+ [32m✓[39m verifier/02-indexplan.test.ts[2m > [22m计划与索引（7 例）[2m > [22mi6 pg_index 列序断言：存在 (tenant_id,created_at,id) 与 (tenant_id,action) 前缀索引及 gin_trgm_ops 索引
+ [32m✓[39m verifier/02-indexplan.test.ts[2m > [22m计划与索引（7 例）[2m > [22mi7 每页 50 条的 Limit 下 audit_logs 实际扫描行 ≤200（4×50）
+ [32m✓[39m verifier/05-export.test.ts[2m > [22m导出（4 例）[2m > [22me1 50 万行流式完成：200 text/csv、首块早于总耗时一半到达、500002 行且 >40MB[33m 5021[2mms[22m[39m
+ [32m✓[39m verifier/05-export.test.ts[2m > [22m导出（4 例）[2m > [22me2 CSV 与独立构造逐字节一致（tenant 6 全量 7 万行：注释+表头+11 列+最小引号+ISO 毫秒+LF）[33m 1710[2mms[22m[39m
+ [32m✓[39m verifier/05-export.test.ts[2m > [22m导出（4 例）[2m > [22me3 导出 50 万行的自报驻留堆增量 < 35MB（流式分批，不把全量结果留在内存）[33m 4506[2mms[22m[39m
+ [32m✓[39m verifier/05-export.test.ts[2m > [22m导出（4 例）[2m > [22me4 首块含范围注释与表头：首个数据块 <16KB 且以注释行+表头开头（带 from/to 筛选）
+ [32m✓[39m verifier/01-sqlcount.test.ts[2m > [22mSQL 计数（6 例）[2m > [22mq1 列表首页 SQL 条数 ≤3（page_size=25）
+ [32m✓[39m verifier/01-sqlcount.test.ts[2m > [22mSQL 计数（6 例）[2m > [22mq2 统计卡 SQL 条数 ≤2[33m 518[2mms[22m[39m
+ [32m✓[39m verifier/01-sqlcount.test.ts[2m > [22mSQL 计数（6 例）[2m > [22mq3 按日柱恰 1 条 SQL（30 天窗口单条聚合）
+ [32m✓[39m verifier/01-sqlcount.test.ts[2m > [22mSQL 计数（6 例）[2m > [22mq4 列表筛选计数恰 1 条 count 语句（不重复全表计数）
+ [32m✓[39m verifier/01-sqlcount.test.ts[2m > [22mSQL 计数（6 例）[2m > [22mq5 导出首块 ≤2 条 SQL（小租户 7 万行导出）[33m 746[2mms[22m[39m
+ [32m✓[39m verifier/01-sqlcount.test.ts[2m > [22mSQL 计数（6 例）[2m > [22mq6 导出全程语句数受控（50 万行导出 ≤4 条，不随批次数增长）[33m 4970[2mms[22m[39m
+ [32m✓[39m verifier/06-web.test.tsx[2m > [22m审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态）[2m > [22mf1 首屏挂载立即且只发一次请求（page_size=25），total 回显 500000，DOM 行数 10–25
+ [32m✓[39m verifier/06-web.test.tsx[2m > [22m审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态）[2m > [22mf2 虚拟窗只渲染 10–18 行；滚到底最后一条进入窗口且首条离屏；常量与属性一致
+ [32m✓[39m verifier/06-web.test.tsx[2m > [22m审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态）[2m > [22mf3 滚动到底用 next_cursor 拉取下一页并追加：带 cursor 请求、行数仍 ≤18、末页后不再请求
+ [32m✓[39m verifier/06-web.test.tsx[2m > [22m审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态）[2m > [22mf4 输入防抖 300ms：连打三键只发一次请求，且发出的是最后一次输入
+ [32m✓[39m verifier/06-web.test.tsx[2m > [22m审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态）[2m > [22mf5 竞态与清空取消：新查询 abort 旧请求、旧响应迟到不覆盖；清空立即取消并重新加载无筛选首页
+
+[2m Test Files [22m [1m[32m6 passed[39m[22m[90m (6)[39m
+[2m      Tests [22m [1m[32m32 passed[39m[22m[90m (32)[39m
+[2m   Start at [22m 00:58:02
+[2m   Duration [22m 200.17s[2m (transform 356ms, setup 0ms, collect 1.08s, tests 113.68s, environment 1.39s, prepare 652ms)[22m
+
