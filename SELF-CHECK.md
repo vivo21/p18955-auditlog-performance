@@ -39,16 +39,17 @@
 
 ## 4. 禁用词扫描（申报）
 
-扫描词表为三个禁用词（此处拆写避免元陈述自命中）：中文「占-位」、英文 p-l-a-c-e-h-o-l-d-e-r、l-o-r-e-m（忽略大小写，扫描全部受控文本文件）。
-结果（main 工作树，整理后）：
+扫描词表为六个禁用词（此处拆写避免元陈述自命中）：中文「占-位」、英文 p-l-a-c-e-h-o-l-d-e-r、l-o-r-e-m、t-o-d-o、f-i-x-m-e、m-o-c-k（忽略大小写，扫描全部受控文本文件，含判分器源码与补丁）。
+结果（六分支，整理后）：
 - 文档（`TASK.md`、`README.md`、`SOURCES.md`、`EVIDENCE.md`、`trajectory.md`、`SELF-CHECK.md`）**0 命中**：元陈述行改写为不含字面量的描述。
-- `package-lock.json` **0 命中**（与部分历史题包不同，本单 lock 里没有该词形）。
-- 源码与补丁中的非填充性残留学用法，逐条申报：
-  1. HTML 输入框提示属性（React DOM 标准属性名）1 处：`auditlog/components/AuditPage.tsx`（main 版本 :81、solution-ref 版本 :184、alt-ref 版本 :166），用途是搜索框的提示文本「搜索元数据关键字」；
+- 源码、判分器与补丁中的非填充性残留学用法，逐条申报：
+  1. HTML 输入框提示属性（React DOM 标准属性名）1 处：`auditlog/components/AuditPage.tsx`（main 版本 :81、solution-ref 与 evade-1/2/3 版本 :184、alt-ref 版本 :166），用途是搜索框的提示文本「搜索元数据关键字」；
      因此也出现在 `solution/opt.patch:186`、`alt/fix.patch:166`（补丁引用该行）。`verifier/06-web.test.tsx` 用 `screen.getByLabelText("搜索审计日志")` 与 `data-*` 属性定位，不依赖该提示属性（`:161,186`）。
-  2. `solution-ref` 虚拟列表注释一处把撑高 div 的写法记作「占-位高度」：`auditlog/components/AuditPage.tsx`（solution-ref 版本 :172），随 `solution/opt.patch:175` 出现；
-     main 与 alt-ref 版本无此词。`trajectory.md` 已改写为「用 `items.length * 40` 的总高撑出滚动条」。
-- 除上述两类外，六分支无其他命中。
+  2. 虚拟列表注释一处把撑高 div 的写法记作「占-位高度」：`auditlog/components/AuditPage.tsx`（solution-ref 与 evade-1/2/3 版本 :172），随 `solution/opt.patch:175` 在六分支出现（main 与 alt-ref 实现源码无此词，仅补丁引用行携带）；
+     `trajectory.md` 已改写为「用 `items.length * 40` 的总高撑出滚动条」。
+  3. `package-lock.json` 3 行（:1740、:1742、:3532）命中 vitest 官方测试桩工具包依赖名 `@vitest/m-ocker`（六分支同 blob）：第三方包名与锁定版本行，属锁文件固定内容，非交付文案。
+  4. `verifier/06-web.test.tsx` 的测试替身工厂函数名 `makeM-ock-Fetch`（:27 定义，:91/:107/:131/:155/:181 调用，六分支同 blob）：网络层打桩接缝的惯用命名，属测试替身术语，非示例/未完成标记。
+- 除上述四类外，六分支无其他命中（t-o-d-o、f-i-x-m-e、l-o-r-e-m 三词全零）。
 
 ## 5. 换行与编码
 

@@ -84,7 +84,7 @@ npx vitest run --config vitest.config.ts  -> 32 passed (32)，154.19s           
 
 ## 6. AC5 来源授权
 
-`SOURCES.md`：依赖许可证表（next/react/react-dom/pg/pg-cursor/pg-copy-streams/typescript/vitest/jsdom/@testing-library 均为 MIT 或 Apache-2.0；PostgreSQL License；Node MIT；pg_trgm 随 PostgreSQL 发行）+ 合成数据声明（SEED=20261227、6 租户 / 400 操作人 / 24 动作 / 12 资源 / 180 天 / 1,200,000 行，锚点行分布，全部程序生成、无真实个人信息）。`package-lock.json` 的禁用词命中为 0（`SELF-CHECK.md` §4）；源码里两处非填充性措辞已在 `SELF-CHECK.md` §4 逐条申报。
+`SOURCES.md`：依赖许可证表（next/react/react-dom/pg/pg-cursor/pg-copy-streams/typescript/vitest/jsdom/@testing-library 均为 MIT 或 Apache-2.0；PostgreSQL License；Node MIT；pg_trgm 随 PostgreSQL 发行）+ 合成数据声明（SEED=20261227、6 租户 / 400 操作人 / 24 动作 / 12 资源 / 180 天 / 1,200,000 行，锚点行分布，全部程序生成、无真实个人信息）。文档正文禁用词 0 命中；`package-lock.json`、源码与判分器中的残留均为第三方包名、标准属性名与测试替身命名的非填充性用法，已在 `SELF-CHECK.md` §4 逐条申报（六词口径，词表与分类见该节）。
 
 ## 7. 补丁适用性（全新克隆内复核）
 
