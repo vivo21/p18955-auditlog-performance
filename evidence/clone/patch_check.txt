@@ -1,0 +1,23 @@
+# 补丁适用性复核（全新空目录 clone --branch main，33d87cedfeb2af6e7aa2a34ca31bff9290f0ca63）
+$ git apply --check alt/fix.patch
+OK
+$ git apply --check evidence/evasion/evade-1.patch   # 基座是 solution-ref，在 main 树上预期失败
+error: patch failed: auditlog/lib/repo.ts:221
+error: auditlog/lib/repo.ts: patch does not apply
+$ git apply solution/opt.patch
+applied
+ M auditlog/components/AuditPage.tsx
+ M auditlog/lib/repo.ts
+ M migrations/002_indexes.sql
+$ git diff --stat origin/solution-ref -- auditlog migrations
+0
+(0 行 = 应用 solution/opt.patch 后受控代码树与 origin/solution-ref 一致)
+$ git diff --stat origin/alt-ref -- auditlog migrations | wc -l
+4
+(非 0 = 两套实现确有差异)
+$ git apply --check evidence/evasion/evade-1.patch
+OK
+$ git apply --check evidence/evasion/evade-2.patch
+OK
+$ git apply --check evidence/evasion/evade-3.patch
+OK

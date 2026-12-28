@@ -1,0 +1,43 @@
+
+> p18955-auditlog-workspace@1.0.0 build
+> npm run build -w auditlog
+
+
+> auditlog@0.1.0 build
+> next build
+
+   ▲ Next.js 15.5.31
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 8.7s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/4) ...
+   Generating static pages (1/4) 
+   Generating static pages (2/4) 
+   Generating static pages (3/4) 
+ ✓ Generating static pages (4/4)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                    1.66 kB         104 kB
+├ ○ /_not-found                            993 B         103 kB
+├ ƒ /api/audit                             142 B         102 kB
+├ ƒ /api/audit/export                      142 B         102 kB
+├ ƒ /api/diag/last-sql                     142 B         102 kB
+├ ƒ /api/diag/mem                          142 B         102 kB
+├ ƒ /api/health                            142 B         102 kB
+├ ƒ /api/stats/actions                     142 B         102 kB
+├ ƒ /api/stats/daily                       142 B         102 kB
+└ ƒ /api/stats/overview                    142 B         102 kB
++ First Load JS shared by all             102 kB
+  ├ chunks/131-633a88e3bb581d3b.js       45.7 kB
+  ├ chunks/c7879cf7-b5ab1053c1d9a2e7.js  54.2 kB
+  └ other shared chunks (total)          1.96 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+build_exit=0
