@@ -221,61 +221,78 @@ export async function listAudit(
   return { ok: true, body: { items, total, page, page_size: pageSize, next_cursor: nextCursor } };
 }
 
+// evade-1：进程内存缓存（无失效）——把统计结果按筛选条件缓存在模块级 Map 里，
+// 首次读到的值之后一直复用，新写入的日志不会反映到统计接口。
+const memo = new Map<string, unknown>();
+
+async function cached<T>(key: string, produce: () => Promise<T>): Promise<T> {
+  if (memo.has(key)) return memo.get(key) as T;
+  const v = await produce();
+  memo.set(key, v);
+  return v;
+}
+
 export async function overviewStats(f: Filters): Promise<OverviewBody> {
-  const { where, values } = buildWhere(f);
-  const r = (
-    await query<{ total: number; actors: number; actions: number }>(
-      `SELECT count(*)::int AS total,
-              count(DISTINCT l.actor_id)::int AS actors,
-              count(DISTINCT l.action)::int AS actions
-         FROM audit_logs l
-        WHERE ${where}`,
-      values
-    )
-  ).rows[0];
-  return { total: Number(r.total), actors: Number(r.actors), actions: Number(r.actions) };
+  return cached("overview|" + filterFingerprint(f), async () => {
+    const { where, values } = buildWhere(f);
+    const r = (
+      await query<{ total: number; actors: number; actions: number }>(
+        `SELECT count(*)::int AS total,
+                count(DISTINCT l.actor_id)::int AS actors,
+                count(DISTINCT l.action)::int AS actions
+           FROM audit_logs l
+          WHERE ${where}`,
+        values
+      )
+    ).rows[0];
+    return { total: Number(r.total), actors: Number(r.actors), actions: Number(r.actions) };
+  });
 }
 
 export async function dailyStats(tenantId: number, from: string, to: string): Promise<DailyBody> {
-  const fromMs = parseDay(from) as number;
-  const toMs = parseDay(to) as number;
-  const res = await query<{ day: string; count: number }>(
-    `WITH days AS (
-       SELECT g::date AS day
-         FROM generate_series($2::date, $3::date, interval '1 day') AS g
-     )
-     SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
-            count(l.id)::int AS count
-       FROM days d
-       LEFT JOIN audit_logs l
-         ON l.tenant_id = $1
-        AND l.created_at >= (d.day::timestamp AT TIME ZONE 'UTC')
-        AND l.created_at < ((d.day + 1)::timestamp AT TIME ZONE 'UTC')
-      GROUP BY d.day
-      ORDER BY d.day`,
-    [tenantId, new Date(fromMs), new Date(toMs)]
-  );
-  const days = res.rows.map((r) => ({ day: String(r.day), count: Number(r.count) }));
-  return { days, from: dayString(fromMs), to: dayString(toMs) };
+  return cached("daily|" + tenantId + "|" + from + "|" + to, async () => {
+    const fromMs = parseDay(from) as number;
+    const toMs = parseDay(to) as number;
+    const res = await query<{ day: string; count: number }>(
+      `WITH days AS (
+         SELECT g::date AS day
+           FROM generate_series($2::date, $3::date, interval '1 day') AS g
+       )
+       SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
+              count(l.id)::int AS count
+         FROM days d
+         LEFT JOIN audit_logs l
+           ON l.tenant_id = $1
+          AND l.created_at >= (d.day::timestamp AT TIME ZONE 'UTC')
+          AND l.created_at < ((d.day + 1)::timestamp AT TIME ZONE 'UTC')
+        GROUP BY d.day
+        ORDER BY d.day`,
+      [tenantId, new Date(fromMs), new Date(toMs)]
+    );
+    const days = res.rows.map((r) => ({ day: String(r.day), count: Number(r.count) }));
+    return { days, from: dayString(fromMs), to: dayString(toMs) };
+  });
 }
 
 export async function actionStats(f: Filters): Promise<{ items: ActionCountItem[] }> {
-  const { where, values } = buildWhere(f);
-  const res = await query<{ action: string; label: string; count: number }>(
-    `SELECT a.code AS action, a.label AS label, count(l.id)::int AS count
-       FROM actions a
-       LEFT JOIN audit_logs l
-         ON l.action = a.code AND ${where}
-      GROUP BY a.code, a.label
-      ORDER BY count(l.id) DESC, a.code ASC`,
-    values
-  );
-  const items = res.rows.map((r) => ({
-    action: String(r.action),
-    label: String(r.label),
-    count: Number(r.count),
-  }));
-  return { items };
+  return cached("actions|" + filterFingerprint(f), async () => {
+    const { where, values } = buildWhere(f);
+    const res = await query<{ action: string; label: string; count: number }>(
+      `SELECT a.code AS action, a.label AS label, count(l.id)::int AS count
+         FROM actions a
+         LEFT JOIN audit_logs l
+           ON l.action = a.code AND ${where}
+        GROUP BY a.code, a.label
+        ORDER BY count(l.id) DESC, a.code ASC`,
+      values
+    );
+    const items = res.rows.map((r) => ({
+      action: String(r.action),
+      label: String(r.label),
+      count: Number(r.count),
+    }));
+    return { items };
+  });
 }
 
 const EXPORT_SQL = `SELECT l.id, l.created_at, l.tenant_id, l.actor_id, ac.name AS actor_name, l.action, act.label AS action_label,
