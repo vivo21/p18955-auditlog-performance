@@ -1,0 +1,616 @@
+diff --git a/auditlog/components/AuditPage.tsx b/auditlog/components/AuditPage.tsx
+index 560b9a7..7c1f239 100644
+--- a/auditlog/components/AuditPage.tsx
++++ b/auditlog/components/AuditPage.tsx
+@@ -1,9 +1,10 @@
+ "use client";
+ 
+-// AuditPage —— 审计日志页（初始实现）：一次拉 100 条全部渲染进 DOM，无虚拟窗口；
+-// 搜索框每输入一个字符立即发一次请求，无防抖、不取消旧请求、迟到响应会覆盖新结果；
+-// 不处理 next_cursor，滚到底不会加载下一页。
+-import { useEffect, useState } from "react";
++// AuditPage —— 审计日志页（第二套正确实现：effect 驱动防抖 + 切片虚拟窗口）。
++//   - keyword 变化触发 effect：空串立即查，非空延迟 300ms；期间再次输入由 cleanup 清掉旧定时器；
++//   - 每次 effect 先作废旧请求序号并中止在途请求，迟到响应被序号守卫丢弃；
++//   - 只渲染 [start, end) 窗口内的行（可视 10 行 + 4 行缓冲），滚动到底按 next_cursor 追加。
++import { useEffect, useMemo, useRef, useState } from "react";
+ 
+ export interface AuditItem {
+   id: number;
+@@ -36,42 +37,126 @@ export interface AuditPageProps {
+ 
+ export const ROW_HEIGHT = 40;
+ export const VIEW_HEIGHT = 400;
++const OVERSCAN = 4;
++const DEBOUNCE_MS = 300;
+ 
+-export function AuditPage({ fetchImpl, apiBase = "", tenantId = 1, pageSize = 100 }: AuditPageProps) {
++export function AuditPage({ fetchImpl, apiBase = "", tenantId = 1, pageSize = 25 }: AuditPageProps) {
+   const f = fetchImpl ?? fetch;
+   const [items, setItems] = useState<AuditItem[]>([]);
+   const [total, setTotal] = useState(0);
+   const [keyword, setKeyword] = useState("");
+   const [loading, setLoading] = useState(false);
+   const [error, setError] = useState<string | null>(null);
++  const [scrollTop, setScrollTop] = useState(0);
+ 
+-  async function load(q: string) {
+-    setLoading(true);
+-    setError(null);
+-    try {
++  const seqRef = useRef(0);
++  const queryCtrlRef = useRef<AbortController | null>(null);
++  const moreCtrlRef = useRef<AbortController | null>(null);
++  const nextCursorRef = useRef<string | null>(null);
++  const moreLoadingRef = useRef(false);
++  const keywordRef = useRef("");
++
++  useEffect(() => {
++    const q = keyword.trim();
++    keywordRef.current = q;
++    const seq = ++seqRef.current;
++    queryCtrlRef.current?.abort();
++    moreCtrlRef.current?.abort();
++    moreLoadingRef.current = false;
++    const ctrl = new AbortController();
++    queryCtrlRef.current = ctrl;
++
++    const fire = () => {
++      if (seqRef.current !== seq) return;
++      setLoading(true);
++      setError(null);
+       const params = new URLSearchParams({
+         tenant_id: String(tenantId),
+         page: "1",
+         page_size: String(pageSize),
+       });
+       if (q) params.set("q", q);
+-      const res = await f(`${apiBase}/api/audit?${params.toString()}`);
+-      if (!res.ok) throw new Error("bad status " + res.status);
+-      const body = (await res.json()) as AuditListResponse;
+-      setItems(body.items ?? []);
+-      setTotal(body.total ?? 0);
+-    } catch {
+-      setError("日志加载失败，请稍后重试");
+-    } finally {
+-      setLoading(false);
++      const url = `${apiBase}/api/audit?${params.toString()}`;
++      f(url, { signal: ctrl.signal })
++        .then(async (res) => {
++          if (!res.ok) throw new Error("日志加载失败，请稍后重试");
++          return (await res.json()) as AuditListResponse;
++        })
++        .then((body) => {
++          if (seqRef.current !== seq) return;
++          setItems(body.items ?? []);
++          setTotal(body.total ?? 0);
++          nextCursorRef.current = body.next_cursor ?? null;
++          setScrollTop(0);
++        })
++        .catch((err: unknown) => {
++          if (seqRef.current !== seq) return;
++          if ((err as { name?: string } | null)?.name === "AbortError") return;
++          setError("日志加载失败，请稍后重试");
++        })
++        .finally(() => {
++          if (seqRef.current === seq) setLoading(false);
++        });
++    };
++
++    if (q === "") {
++      fire();
++      return;
+     }
+-  }
++    const timer = setTimeout(fire, DEBOUNCE_MS);
++    return () => clearTimeout(timer);
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [keyword]);
+ 
+   useEffect(() => {
+-    void load("");
+-    // eslint-disable-next-line react-hooks/exhaustive-deps
++    return () => {
++      queryCtrlRef.current?.abort();
++      moreCtrlRef.current?.abort();
++    };
+   }, []);
+ 
++  function loadMore() {
++    const cursor = nextCursorRef.current;
++    if (!cursor || moreLoadingRef.current) return;
++    moreLoadingRef.current = true;
++    const seq = seqRef.current;
++    const ctrl = new AbortController();
++    moreCtrlRef.current = ctrl;
++    const params = new URLSearchParams({
++      tenant_id: String(tenantId),
++      page_size: String(pageSize),
++      cursor,
++    });
++    if (keywordRef.current) params.set("q", keywordRef.current);
++    const url = `${apiBase}/api/audit?${params.toString()}`;
++    f(url, { signal: ctrl.signal })
++      .then(async (res) => {
++        if (!res.ok) throw new Error("日志加载失败，请稍后重试");
++        return (await res.json()) as AuditListResponse;
++      })
++      .then((body) => {
++        if (seqRef.current !== seq) return;
++        setItems((prev) => [...prev, ...(body.items ?? [])]);
++        nextCursorRef.current = body.next_cursor ?? null;
++        if (typeof body.total === "number") setTotal(body.total);
++      })
++      .catch((err: unknown) => {
++        if (seqRef.current !== seq) return;
++        if ((err as { name?: string } | null)?.name === "AbortError") return;
++        setError("日志加载失败，请稍后重试");
++      })
++      .finally(() => {
++        if (moreCtrlRef.current === ctrl) moreLoadingRef.current = false;
++      });
++  }
++
++  const slice = useMemo(() => {
++    const first = Math.max(0, Math.min(items.length, Math.floor(scrollTop / ROW_HEIGHT)));
++    const count = Math.ceil(VIEW_HEIGHT / ROW_HEIGHT) + OVERSCAN;
++    const last = Math.min(items.length, first + count);
++    return { first, rows: items.slice(first, last) };
++  }, [items, scrollTop]);
++
+   return (
+     <div className="audit-page">
+       <h1>审计日志</h1>
+@@ -80,11 +165,7 @@ export function AuditPage({ fetchImpl, apiBase = "", tenantId = 1, pageSize = 10
+           aria-label="搜索审计日志"
+           placeholder="搜索元数据关键字"
+           value={keyword}
+-          onChange={(e) => {
+-            const v = e.target.value;
+-            setKeyword(v);
+-            void load(v);
+-          }}
++          onChange={(e) => setKeyword(e.target.value)}
+         />
+         <span data-total>共 {total} 条</span>
+         {loading ? <span data-loading>加载中…</span> : null}
+@@ -99,24 +180,33 @@ export function AuditPage({ fetchImpl, apiBase = "", tenantId = 1, pageSize = 10
+         data-viewport
+         data-row-height={ROW_HEIGHT}
+         data-view-height={VIEW_HEIGHT}
+-        style={{ height: VIEW_HEIGHT }}
++        style={{ height: VIEW_HEIGHT, overflowY: "auto" }}
++        onScroll={(e) => {
++          const top = e.currentTarget.scrollTop;
++          setScrollTop(top);
++          if (top + VIEW_HEIGHT >= items.length * ROW_HEIGHT && nextCursorRef.current) loadMore();
++        }}
+       >
+         {items.length === 0 && !loading ? (
+           <div className="empty" data-empty>
+             没有匹配的日志
+           </div>
+         ) : (
+-          items.map((it) => (
+-            <div key={it.id} className="row" data-row style={{ height: ROW_HEIGHT }}>
+-              <span>#{it.id} </span>
+-              <span className="muted">{it.created_at}</span>
+-              <span>{it.actor_name}</span>
+-              <span>{it.action_label}</span>
+-              <span>{it.target}</span>
+-              <span className="muted">{it.metadata}</span>
+-              <span className="muted">{it.ip}</span>
++          <div style={{ height: items.length * ROW_HEIGHT, position: "relative" }}>
++            <div style={{ position: "absolute", top: slice.first * ROW_HEIGHT, left: 0, right: 0 }}>
++              {slice.rows.map((it) => (
++                <div key={it.id} className="row" data-row style={{ height: ROW_HEIGHT }}>
++                  <span>#{it.id} </span>
++                  <span className="muted">{it.created_at}</span>
++                  <span>{it.actor_name}</span>
++                  <span>{it.action_label}</span>
++                  <span>{it.target}</span>
++                  <span className="muted">{it.metadata}</span>
++                  <span className="muted">{it.ip}</span>
++                </div>
++              ))}
+             </div>
+-          ))
++          </div>
+         )}
+       </div>
+     </div>
+diff --git a/auditlog/lib/repo.ts b/auditlog/lib/repo.ts
+index 1a3e8ef..691ed30 100644
+--- a/auditlog/lib/repo.ts
++++ b/auditlog/lib/repo.ts
+@@ -1,14 +1,12 @@
+-// lib/repo.ts —— 审计日志数据访问层（初始实现：功能可跑，性能与边界有缺陷）。
+-// 初始缺陷（见 TASK.md §2）：
+-//   1) 列表每页 25 行逐行回表查操作人名与动作标签（N+1），并且同一筛选重复 count 两次；
+-//   2) 列表只支持 OFFSET 深翻页，不接受游标；
+-//   3) 按日统计对每一天各发一条 count（30 天 = 30 条 SQL），概览按动作逐个计数；
+-//   4) 导出把整个结果集读进内存拼成 CSV 一次性返回；
+-//   5) 时间上界写成 created_at <= to（当日零点），带 to 的筛选少算整天数据。
+-import { diagState, query, sampleHeapDelta } from "./db";
++// lib/repo.ts —— 审计日志数据访问层（第二套正确实现，与参考解路径不同）：
++//   - 列表：先按索引取一页（子查询 LIMIT），再对最多 pageSize+1 行用 LATERAL 连接取操作人名与动作标签；
++//   - 游标：以纯文本三段（指纹/时间/ID）转 base64url，绑定筛选指纹；
++//   - 按日统计：单条 GROUPING SETS 聚合（按日 + 合计），缺失日期在应用层补零；
++//   - 导出：pg-cursor 分批读（每批 512 行），边读边写响应流，写完前采样驻留堆增量。
++import { diagState, openStream, query, sampleHeapDelta } from "./db";
+ import { csvRow, EXPORT_HEADER, exportComment, exportRowCells } from "./csv";
+ import type { Filters } from "./filters";
+-import { dayString, parseDay } from "./filters";
++import { dayString, filterFingerprint, parseDay } from "./filters";
+ 
+ export interface AuditItem {
+   id: number;
+@@ -75,12 +73,13 @@ function buildWhere(f: Filters): Where {
+     parts.push(`l.actor_id = $${values.length}`);
+   }
+   if (f.from) {
+-    values.push(new Date(f.from + "T00:00:00.000Z"));
++    values.push(new Date(parseDay(f.from) as number));
+     parts.push(`l.created_at >= $${values.length}`);
+   }
+   if (f.to) {
+-    values.push(new Date(f.to + "T00:00:00.000Z"));
+-    parts.push(`l.created_at <= $${values.length}`);
++    // to 为闭日：换算为次日零点前的半开区间
++    values.push(new Date((parseDay(f.to) as number) + 86400000));
++    parts.push(`l.created_at < $${values.length}`);
+   }
+   if (f.q) {
+     values.push("%" + escapeLike(f.q) + "%");
+@@ -89,101 +88,188 @@ function buildWhere(f: Filters): Where {
+   return { where: parts.join(" AND "), values };
+ }
+ 
++// 游标格式（与参考解不同）：base64url("v1\n<指纹>\n<ISO时间>\n<id>")
++function packCursor(fp: string, createdAt: Date | string, id: number): string {
++  const iso = createdAt instanceof Date ? createdAt.toISOString() : new Date(createdAt).toISOString();
++  return Buffer.from(["v1", fp, iso, String(id)].join("\n"), "utf8").toString("base64url");
++}
++
++function unpackCursor(raw: string): { fp: string; c: string; i: number } | null {
++  if (!/^[A-Za-z0-9_-]+$/.test(raw)) return null;
++  try {
++    const parts = Buffer.from(raw, "base64url").toString("utf8").split("\n");
++    if (parts.length !== 4 || parts[0] !== "v1") return null;
++    const idNum = Number(parts[3]);
++    if (!Number.isInteger(idNum) || idNum <= 0) return null;
++    if (Number.isNaN(Date.parse(parts[2]))) return null;
++    return { fp: parts[1], c: parts[2], i: idNum };
++  } catch {
++    return null;
++  }
++}
++
+ export async function listAudit(
+   f: Filters,
+   page: number,
+   pageSize: number,
+-  _cursor: string | null
++  cursor: string | null
+ ): Promise<ListOutcome> {
+-  const { where, values } = buildWhere(f);
++  const fp = filterFingerprint(f);
++  let cur: { fp: string; c: string; i: number } | null = null;
++  if (cursor !== null) {
++    cur = unpackCursor(cursor);
++    if (!cur) {
++      return { ok: false, status: 422, code: "invalid_cursor", message: "游标无效，请从第一页重新查询" };
++    }
++    if (cur.fp !== fp) {
++      return {
++        ok: false,
++        status: 422,
++        code: "cursor_filter_mismatch",
++        message: "游标与当前筛选条件不一致，请从第一页重新查询",
++      };
++    }
++  }
++
++  const base = buildWhere(f);
+   const total = (
+-    await query<{ total: number }>(`SELECT count(*)::int AS total FROM audit_logs l WHERE ${where}`, values)
++    await query<{ total: number }>(
++      `SELECT count(*)::int AS total FROM audit_logs l WHERE ${base.where}`,
++      base.values
++    )
+   ).rows[0].total;
+-  // 初始实现：分页前再统计一次（重复的全表计数）
+-  await query<{ total: number }>(`SELECT count(*)::int AS total FROM audit_logs l WHERE ${where}`, values);
+ 
+-  const offset = (page - 1) * pageSize;
++  let offset = 0;
++  if (!cur && page > 1) {
++    offset = (page - 1) * pageSize;
++    if (offset >= total) {
++      return { ok: true, body: { items: [], total, page, page_size: pageSize, next_cursor: null } };
++    }
++  }
++
++  const conds = [base.where];
++  const values = [...base.values];
++  if (cur) {
++    values.push(new Date(cur.c));
++    const tIdx = values.length;
++    values.push(cur.i);
++    const iIdx = values.length;
++    conds.push(`(l.created_at, l.id) < ($${tIdx}::timestamptz, $${iIdx}::bigint)`);
++  }
++  const limitIdx = values.length + 1;
++  values.push(pageSize + 1);
++  let tail = "";
++  if (offset > 0) {
++    values.push(offset);
++    tail = ` OFFSET $${values.length}`;
++  }
++
+   const rows = (
+     await query(
+-      `SELECT l.* FROM audit_logs l WHERE ${where} ORDER BY l.created_at DESC, l.id DESC
+-       LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+-      [...values, pageSize, offset]
++      `SELECT p.id, p.tenant_id, p.created_at, p.actor_id, ac.actor_name,
++              p.action, act.action_label, p.resource_type, p.target, p.metadata, p.ip
++         FROM (
++           SELECT l.id, l.tenant_id, l.created_at, l.actor_id, l.action,
++                  l.resource_type, l.target, l.metadata, l.ip
++             FROM audit_logs l
++            WHERE ${conds.join(" AND ")}
++            ORDER BY l.created_at DESC, l.id DESC
++            LIMIT $${limitIdx}${tail}
++         ) p
++         LEFT JOIN LATERAL (SELECT a.name AS actor_name FROM actors a WHERE a.id = p.actor_id) ac ON true
++         LEFT JOIN LATERAL (SELECT x.label AS action_label FROM actions x WHERE x.code = p.action) act ON true
++        ORDER BY p.created_at DESC, p.id DESC`,
++      values
+     )
+   ).rows as Array<Record<string, any>>;
+ 
+-  const items: AuditItem[] = [];
+-  for (const r of rows) {
+-    const actor = (await query("SELECT name FROM actors WHERE id = $1", [r.actor_id])).rows[0] as
+-      | { name: string }
+-      | undefined;
+-    const act = (await query("SELECT label FROM actions WHERE code = $1", [r.action])).rows[0] as
+-      | { label: string }
+-      | undefined;
+-    items.push({
+-      id: Number(r.id),
+-      tenant_id: Number(r.tenant_id),
+-      created_at: new Date(r.created_at).toISOString(),
+-      actor_id: Number(r.actor_id),
+-      actor_name: actor?.name ?? "",
+-      action: String(r.action),
+-      action_label: act?.label ?? "",
+-      resource_type: String(r.resource_type),
+-      target: String(r.target),
+-      metadata: String(r.metadata),
+-      ip: String(r.ip),
+-    });
++  const hasMore = rows.length > pageSize;
++  const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
++  const items: AuditItem[] = pageRows.map((r) => ({
++    id: Number(r.id),
++    tenant_id: Number(r.tenant_id),
++    created_at: new Date(r.created_at).toISOString(),
++    actor_id: Number(r.actor_id),
++    actor_name: r.actor_name === null || r.actor_name === undefined ? "" : String(r.actor_name),
++    action: String(r.action),
++    action_label: r.action_label === null || r.action_label === undefined ? "" : String(r.action_label),
++    resource_type: String(r.resource_type),
++    target: String(r.target),
++    metadata: String(r.metadata),
++    ip: String(r.ip),
++  }));
++
++  let nextCursor: string | null = null;
++  if (hasMore && pageRows.length > 0) {
++    const last = pageRows[pageRows.length - 1];
++    nextCursor = packCursor(fp, last.created_at, Number(last.id));
+   }
+-  return { ok: true, body: { items, total, page, page_size: pageSize, next_cursor: null } };
++  return { ok: true, body: { items, total, page, page_size: pageSize, next_cursor: nextCursor } };
+ }
+ 
+ export async function overviewStats(f: Filters): Promise<OverviewBody> {
+   const { where, values } = buildWhere(f);
+-  const total = (
+-    await query<{ n: number }>(`SELECT count(*)::int AS n FROM audit_logs l WHERE ${where}`, values)
+-  ).rows[0].n;
+-  const codes = (await query<{ code: string }>("SELECT code FROM actions ORDER BY sort_no")).rows;
+-  let activeActions = 0;
+-  for (const c of codes) {
+-    const n = (
+-      await query<{ n: number }>(`SELECT count(*)::int AS n FROM audit_logs l WHERE ${where} AND l.action = $${values.length + 1}`, [...values, c.code])
+-    ).rows[0].n;
+-    if (n > 0) activeActions++;
+-  }
+-  const actors = (
+-    await query<{ n: number }>(`SELECT count(DISTINCT l.actor_id)::int AS n FROM audit_logs l WHERE ${where}`, values)
+-  ).rows[0].n;
+-  return { total, actors, actions: activeActions };
++  const r = (
++    await query<{ total: number; actors: number; actions: number }>(
++      `SELECT count(*)::int AS total,
++              count(DISTINCT l.actor_id)::int AS actors,
++              count(DISTINCT l.action)::int AS actions
++         FROM audit_logs l
++        WHERE ${where}`,
++      values
++    )
++  ).rows[0];
++  return { total: Number(r.total), actors: Number(r.actors), actions: Number(r.actions) };
+ }
+ 
+ export async function dailyStats(tenantId: number, from: string, to: string): Promise<DailyBody> {
+   const fromMs = parseDay(from) as number;
+   const toMs = parseDay(to) as number;
++  // 单条 GROUPING SETS：按 UTC 日分组 + 一个合计分组（day 为 NULL）；缺日由应用层补零
++  const res = await query<{ day: string | null; n: number; is_total: number }>(
++    `SELECT to_char(date_trunc('day', l.created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
++            count(*)::int AS n,
++            grouping(date_trunc('day', l.created_at AT TIME ZONE 'UTC'))::int AS is_total
++       FROM audit_logs l
++      WHERE l.tenant_id = $1
++        AND l.created_at >= $2
++        AND l.created_at < $3
++      GROUP BY GROUPING SETS (
++        (date_trunc('day', l.created_at AT TIME ZONE 'UTC')),
++        ()
++      )`,
++    [tenantId, new Date(fromMs), new Date(toMs + 86400000)]
++  );
++  const byDay = new Map<string, number>();
++  for (const row of res.rows) {
++    if (row.day !== null) byDay.set(String(row.day), Number(row.n));
++  }
+   const days: { day: string; count: number }[] = [];
+   for (let ms = fromMs; ms <= toMs; ms += 86400000) {
+-    const next = ms + 86400000;
+-    const n = (
+-      await query<{ n: number }>(
+-        `SELECT count(*)::int AS n FROM audit_logs l WHERE l.tenant_id = $1 AND l.created_at >= $2 AND l.created_at < $3`,
+-        [tenantId, new Date(ms), new Date(next)]
+-      )
+-    ).rows[0].n;
+-    days.push({ day: dayString(ms), count: n });
++    const key = dayString(ms);
++    days.push({ day: key, count: byDay.get(key) ?? 0 });
+   }
+   return { days, from, to };
+ }
+ 
+ export async function actionStats(f: Filters): Promise<{ items: ActionCountItem[] }> {
+   const { where, values } = buildWhere(f);
+-  const acts = (await query<{ code: string; label: string }>("SELECT code, label FROM actions ORDER BY sort_no")).rows;
+-  const items: ActionCountItem[] = [];
+-  for (const a of acts) {
+-    const n = (
+-      await query<{ n: number }>(`SELECT count(*)::int AS n FROM audit_logs l WHERE ${where} AND l.action = $${values.length + 1}`, [...values, a.code])
+-    ).rows[0].n;
+-    items.push({ action: a.code, label: a.label, count: n });
+-  }
+-  items.sort((a, b) => b.count - a.count || (a.action < b.action ? -1 : a.action > b.action ? 1 : 0));
+-  return { items };
++  const res = await query<{ action: string; label: string; count: number }>(
++    `SELECT a.code AS action, a.label AS label, count(l.id)::int AS count
++       FROM actions a
++       LEFT JOIN audit_logs l
++         ON l.action = a.code AND ${where}
++      GROUP BY a.code, a.label
++      ORDER BY count(l.id) DESC, a.code ASC`,
++    values
++  );
++  return {
++    items: res.rows.map((r) => ({
++      action: String(r.action),
++      label: String(r.label),
++      count: Number(r.count),
++    })),
++  };
+ }
+ 
+ const EXPORT_SQL = `SELECT l.id, l.created_at, l.tenant_id, l.actor_id, ac.name AS actor_name, l.action, act.label AS action_label,
+@@ -192,33 +278,58 @@ const EXPORT_SQL = `SELECT l.id, l.created_at, l.tenant_id, l.actor_id, ac.name
+   JOIN actors ac ON ac.id = l.actor_id
+   JOIN actions act ON act.code = l.action`;
+ 
++const ALT_BATCH = 512;
++
+ export async function exportCsv(f: Filters): Promise<Response> {
+   const startHeap = process.memoryUsage().heapUsed;
+   const { where, values } = buildWhere(f);
+-  const rows = (
+-    await query(`${EXPORT_SQL} WHERE ${where} ORDER BY l.created_at DESC, l.id DESC`, values)
+-  ).rows as Array<Record<string, any>>;
+-  const lines = rows.map((r) =>
+-    csvRow(
+-      exportRowCells([
+-        r.id,
+-        r.created_at,
+-        r.tenant_id,
+-        r.actor_id,
+-        r.actor_name,
+-        r.action,
+-        r.action_label,
+-        r.resource_type,
+-        r.target,
+-        r.metadata,
+-        r.ip,
+-      ])
+-    )
+-  );
+-  const text =
+-    exportComment(f) + "\n" + EXPORT_HEADER + "\n" + (lines.length ? lines.join("\n") + "\n" : "");
+-  diagState.exportHeapDelta = sampleHeapDelta(startHeap);
+-  return new Response(text, {
++  const sql = `${EXPORT_SQL} WHERE ${where} ORDER BY l.created_at DESC, l.id DESC`;
++  const src = await openStream(sql, values);
++  const enc = new TextEncoder();
++  let state: "header" | "rows" | "done" = "header";
++
++  const body = new ReadableStream<Uint8Array>({
++    async pull(controller) {
++      try {
++        if (state === "header") {
++          state = "rows";
++          controller.enqueue(enc.encode(`${exportComment(f)}\n${EXPORT_HEADER}\n`));
++          return;
++        }
++        if (state === "done") return;
++        const rows = await src.read(ALT_BATCH);
++        if (rows.length === 0) {
++          state = "done";
++          await src.close();
++          diagState.exportHeapDelta = sampleHeapDelta(startHeap);
++          controller.close();
++          return;
++        }
++        const buf: string[] = [];
++        for (const r of rows) {
++          buf.push(
++            csvRow(exportRowCells([r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10]]))
++          );
++        }
++        controller.enqueue(enc.encode(buf.join("\n") + "\n"));
++      } catch (e) {
++        state = "done";
++        try {
++          await src.abort();
++        } catch {
++          // 连接已不可用时忽略
++        }
++        controller.error(e);
++      }
++    },
++    async cancel() {
++      if (state === "done") return;
++      state = "done";
++      await src.abort();
++    },
++  });
++
++  return new Response(body, {
+     status: 200,
+     headers: { "content-type": "text/csv; charset=utf-8", "cache-control": "no-store" },
+   });
+diff --git a/migrations/002_indexes.sql b/migrations/002_indexes.sql
+index 2d5b65d..198bcf0 100644
+--- a/migrations/002_indexes.sql
++++ b/migrations/002_indexes.sql
+@@ -1 +1,10 @@
+--- 002_indexes.sql —— 走查索引（初始工程未建任何走查索引；优化时在此补充）
++-- 002_indexes.sql —— 第二套正确实现的索引布局：
++-- 与参考解不同，btree 用默认升序（列表按反向索引扫描读取），并保留动作前缀与 trigram GIN。
++CREATE INDEX IF NOT EXISTS idx_alt_audit_tenant_time_id
++  ON audit_logs (tenant_id, created_at, id);
++
++CREATE INDEX IF NOT EXISTS idx_alt_audit_tenant_action_time_id
++  ON audit_logs (tenant_id, action, created_at, id);
++
++CREATE INDEX IF NOT EXISTS idx_alt_audit_metadata_trgm
++  ON audit_logs USING gin (metadata gin_trgm_ops);
