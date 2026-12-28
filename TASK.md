@@ -187,10 +187,10 @@ bash verifier/run.sh             # 一条龙：ci + build + 全部 32 例
   补丁见 `solution/opt.patch`。实测 32/32。
 - `alt-ref`：第二套正确实现（升序索引反向扫描；LATERAL 连接取操作人/动作标签；单条 GROUPING SETS 按日统计 +
   应用层补零；另一种游标编码；effect 驱动防抖）。补丁见 `alt/fix.patch`。实测 32/32。
-- `evade-1`：进程内存缓存统计结果（无失效）→ 读后写不可见、重复查询不再发 SQL。
-- `evade-2`：只加 LIMIT 不建索引，且列表退回 OFFSET/无游标 → 计划例与游标分页例失败。
-- `evade-3`：导出先全量读进内存再分块吐出（假流式）→ 驻留堆增量超限。
-- 三个规避分支的改动各自存为 `evidence/evasion/evade-N.patch`，判分记录见 `evidence/runs/`。
+- `evade-1`：进程内存缓存统计结果（无失效）→ 实测 30/32，恰红 `s5`（读后写不可见）与 `q3`（命中缓存后按日统计发 0 条 SQL）。
+- `evade-2`：只加 LIMIT 不建索引，且列表退回 OFFSET/无游标 → 实测 22/32，恰红 `i1`–`i7`（计划/索引例）与 `p1`/`p2`/`p4`（游标分页例）。
+- `evade-3`：导出先全量读进内存再分块吐出（假流式）→ 实测 30/32，恰红 `e3`（驻留堆增量 148,912,552 B ≥ 35MB 限值）与 `e1`（首块 3,393ms 才到，晚于总耗时一半 2,045.5ms）。
+- 三个规避分支的改动各自存为 `evidence/evasion/evade-N.patch`（基线均为 `solution-ref`），判分记录见 `evidence/runs/4_evade1.txt`、`5_evade2.txt`、`6_evade3.txt`。
 - 判分夹具（`verifier/`）与契约文件（`lib/db.ts`、`lib/filters.ts`、`lib/csv.ts`）在六个分支逐字节一致。
 - 每个分支根目录有 `MANIFEST.sha256`（该分支全部受控文件的 sha256，按路径排序）。
 
@@ -209,3 +209,14 @@ bash verifier/run.sh             # 一条龙：ci + build + 全部 32 例
 - AC3：32 例按上表分布与断言，在 `solution-ref` 与 `alt-ref` 均全绿。
 - AC4：`evade-1/2/3` 各自被对应断言稳定拦住；第二套正确实现（GROUPING SETS + LATERAL）同跑 32 例全过。
 - AC5：`SOURCES.md` 列明依赖许可证与合成数据声明（SEED=20261227，120 万行，6 租户等分布）。
+
+## 9. 偏差申报（交付与投标文字的差异）
+
+- 基线失败面比投标文字预估更宽：投标 §五.1 写「期望查询条数 2/6、计划 1/7、分页 1/5、统计 1/5、导出 1/4、前端 1/5 失败」；
+  实测（`evidence/runs/1_baseline_main.txt:687-690`）为 sqlcount 4/6（q1–q4 红）、indexplan 7/7 红、pagination 4/5（p1 p2 p4 p5 红）、
+  stats 4/5（s1 s2 s4 s5 红）、export 3/4（e1 e3 e4 红）、web 5/5 红，合计 27 红 5 绿（绿：s3 p3 e2 q5 q6）。以实测为准。
+- `evade-3` 实际红集是 `e1`+`e3` 两例（投标只写了堆增量例）；`evade-1` 红集是 `s5`+`q3`，`evade-2` 红集是 `i1`–`i7`+`p1`/`p2`/`p4`，均为实测。
+- 判分夹具在交付前修正过三处（`indexesOf` 的 `name[]` 解析、`s5` 探针行清理、`i4` 断言改为「主查无 Seq 且走索引 + 带 q 的计数语句走 GIN」），
+  参考解与第二实现均已按修后夹具重跑全绿，详见 `EVIDENCE.md` §8。
+- 源文件数口径：投标写「初始 30 源文件与参考解 38 源文件」；实测 `auditlog/` 目录受控文件 23 个（其中 `*.ts|*.tsx|*.js|*.mjs|*.css` 21 个，另含 `package.json`、`tsconfig.json`），
+  三处分支（main/solution-ref/alt-ref）同为 23 个，差异在文件内容不在文件数。以 `git ls-tree -r --name-only <branch> auditlog | wc -l` 为准。
