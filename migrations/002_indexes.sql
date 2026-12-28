@@ -1,12 +1,3 @@
--- 002_indexes.sql —— 走查索引（参考解）：
---   1) 列表与键集游标按 (tenant_id, created_at DESC, id DESC) 顺序扫，避免排序与深 OFFSET；
---   2) 动作筛选在租户内按 action 前缀收敛，再沿 (created_at, id) 续扫；
---   3) metadata 关键字 ILIKE '%…%' 走 trigram GIN 位图索引扫描。
-CREATE INDEX IF NOT EXISTS idx_audit_logs_tenant_created_id
-  ON audit_logs (tenant_id, created_at DESC, id DESC);
-
-CREATE INDEX IF NOT EXISTS idx_audit_logs_tenant_action_created_id
-  ON audit_logs (tenant_id, action, created_at DESC, id DESC);
-
-CREATE INDEX IF NOT EXISTS idx_audit_logs_metadata_trgm
-  ON audit_logs USING gin (metadata gin_trgm_ops);
+-- 002_indexes.sql —— 走查索引（evade-2：忠实原样，只靠 LIMIT 不建任何索引）。
+-- 这里故意不建索引：列表、统计、导出的查询照旧全表顺序扫描，
+-- 只有 LIMIT 限制返回行数，扫描行数仍随表规模线性增长。

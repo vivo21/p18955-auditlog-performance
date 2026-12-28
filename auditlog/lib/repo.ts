@@ -122,27 +122,10 @@ export async function listAudit(
   f: Filters,
   page: number,
   pageSize: number,
-  cursor: string | null
+  _cursor: string | null
 ): Promise<ListOutcome> {
-  const fp = filterFingerprint(f);
-  let cur: CursorPayload | null = null;
-  if (cursor !== null) {
-    cur = decodeCursor(cursor);
-    if (!cur) {
-      return { ok: false, status: 422, code: "invalid_cursor", message: "游标格式无效，请从第一页重新查询" };
-    }
-    if (cur.fp !== fp) {
-      return {
-        ok: false,
-        status: 422,
-        code: "cursor_filter_mismatch",
-        message: "游标与当前筛选条件不一致，请清空游标重新查询",
-      };
-    }
-  }
-
+  // evade-2：只加 LIMIT、不建索引；分页退回 OFFSET，不接受游标（next_cursor 恒为 null）。
   const base = buildWhere(f);
-  // 计数与主查各 1 条：游标翻页时筛选范围不变，total 仍是同一口径
   const total = (
     await query<{ total: number }>(
       `SELECT count(*)::int AS total FROM audit_logs l WHERE ${base.where}`,
@@ -150,34 +133,12 @@ export async function listAudit(
     )
   ).rows[0].total;
 
-  let offset = 0;
-  if (!cur && page > 1) {
-    offset = (page - 1) * pageSize;
-    if (offset >= total) {
-      // 越界页不必再扫表：结果必为空
-      return { ok: true, body: { items: [], total, page, page_size: pageSize, next_cursor: null } };
-    }
+  const offset = (page - 1) * pageSize;
+  if (offset >= total) {
+    return { ok: true, body: { items: [], total, page, page_size: pageSize, next_cursor: null } };
   }
 
-  const conds = [base.where];
-  const values = [...base.values];
-  if (cur) {
-    values.push(new Date(cur.c));
-    const tIdx = values.length;
-    values.push(cur.i);
-    const iIdx = values.length;
-    conds.push(`(l.created_at, l.id) < ($${tIdx}::timestamptz, $${iIdx}::bigint)`);
-  }
-  const limitIdx = values.length + 1;
-  values.push(pageSize + 1); // 多取 1 行判断是否还有下一页，末页 next_cursor 才为 null
-  let tail = "";
-  if (offset > 0) {
-    values.push(offset);
-    tail = ` OFFSET $${values.length}`;
-  }
-
-  // 先在 audit_logs 上按索引取走一页，再对至多 pageSize+1 行做字典 JOIN：
-  // 避免小结果集估算下规划器用 Hash Join 打乱索引顺序、在 Limit 下多出 Sort。
+  const values = [...base.values, pageSize, offset];
   const rows = (
     await query(
       `SELECT p.id, p.tenant_id, p.created_at, p.actor_id, ac.name AS actor_name,
@@ -186,9 +147,9 @@ export async function listAudit(
            SELECT l.id, l.tenant_id, l.created_at, l.actor_id, l.action,
                   l.resource_type, l.target, l.metadata, l.ip
              FROM audit_logs l
-            WHERE ${conds.join(" AND ")}
+            WHERE ${base.where}
             ORDER BY l.created_at DESC, l.id DESC
-            LIMIT $${limitIdx}${tail}
+            LIMIT $${base.values.length + 1} OFFSET $${base.values.length + 2}
          ) p
          LEFT JOIN actors ac ON ac.id = p.actor_id
          LEFT JOIN actions act ON act.code = p.action
@@ -197,9 +158,7 @@ export async function listAudit(
     )
   ).rows as Array<Record<string, any>>;
 
-  const hasMore = rows.length > pageSize;
-  const pageRows = hasMore ? rows.slice(0, pageSize) : rows;
-  const items: AuditItem[] = pageRows.map((r) => ({
+  const items: AuditItem[] = rows.map((r) => ({
     id: Number(r.id),
     tenant_id: Number(r.tenant_id),
     created_at: new Date(r.created_at).toISOString(),
@@ -212,13 +171,7 @@ export async function listAudit(
     metadata: String(r.metadata),
     ip: String(r.ip),
   }));
-
-  let nextCursor: string | null = null;
-  if (hasMore && pageRows.length > 0) {
-    const last = pageRows[pageRows.length - 1];
-    nextCursor = encodeCursor(fp, last.created_at, Number(last.id));
-  }
-  return { ok: true, body: { items, total, page, page_size: pageSize, next_cursor: nextCursor } };
+  return { ok: true, body: { items, total, page, page_size: pageSize, next_cursor: null } };
 }
 
 export async function overviewStats(f: Filters): Promise<OverviewBody> {
