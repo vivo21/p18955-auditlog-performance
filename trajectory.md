@@ -72,7 +72,7 @@
 - 前端 `AuditPage`：
   - 首屏 `pageSize` 默认 25，挂载只发 1 次请求；
   - 虚拟窗口：`start = floor(scrollTop / 40)`，窗口 = 可视 10 行 + 5 行缓冲（`alt-ref` 为 4 行缓冲），
-    DOM 行数恒 10–15/14 行；占位高度 `items.length * 40` 撑滚动条；
+    DOM 行数恒 10–15/14 行；用 `items.length * 40` 的总高撑出滚动条；
   - 滚动到底且 `next_cursor` 非空时带 `cursor` 拉下一页并追加；末页后不再请求；
   - 300ms 防抖（参考解用 `setTimeout` + `clearTimeout`，`alt-ref` 用 `keyboard` 状态驱动的 `useEffect` 清理）；
   - 竞态：每次新查询 `seq++` 并 `abort()` 旧控制器，迟到响应被序号守卫丢弃；清空输入时不等防抖，

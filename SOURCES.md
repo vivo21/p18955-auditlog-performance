@@ -18,9 +18,9 @@
 | @testing-library/react | 16.1.0 | MIT | 组件渲染与事件 |
 | @testing-library/dom | 10.4.0 | MIT | DOM 查询与事件工具 |
 
-说明：`package-lock.json` 中出现的间接依赖同样均为 MIT / ISC / Apache-2.0 / BSD 系许可证；
-扫描禁用词（`占位`、`placeholder`、`lorem`）时，lock 文件里仅命中包名 `@types/...` 或 `placeholder` 类
-库字段，属第三方包内文本，不在题面/文档/源码正文中。
+说明：`package-lock.json` 中出现的间接依赖同样均为 MIT / ISC / Apache-2.0 / BSD 系许可证。
+交付前的禁用词扫描（词表见 `SELF-CHECK.md` §4）对 `package-lock.json` 为 0 命中；
+文档正文为 0 命中；源码中仅剩两处非填充性的措辞/属性用法，已在 `SELF-CHECK.md` §4 逐条申报。
 
 ## 2. 数据库与扩展
 
