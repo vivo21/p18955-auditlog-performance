@@ -44,9 +44,9 @@ npx vitest run --config vitest.config.ts --reporter=verbose
 | `main` | 初始工程（六面缺陷，见 TASK.md §2） | 27 红 / 5 绿 |
 | `solution-ref` | 参考解：复合索引 + trigram GIN、键集游标、单条聚合统计、pg-cursor 流式导出、虚拟列表 + 防抖 + abort | 32/32 |
 | `alt-ref` | 第二套正确实现：升序索引反向扫描、LATERAL 连接、GROUPING SETS 按日统计、effect 驱动防抖 | 32/32 |
-| `evade-1` | 进程内存缓存统计结果（无失效） | 见 EVIDENCE.md |
-| `evade-2` | 只加 LIMIT 不建索引，列表退回 OFFSET/无游标 | 见 EVIDENCE.md |
-| `evade-3` | 导出先全量缓冲再分块吐出（假流式） | 见 EVIDENCE.md |
+| `evade-1` | 进程内存缓存统计结果（无失效） | 30 绿 / 2 红（`s5` `q3`） |
+| `evade-2` | 只加 LIMIT 不建索引，列表退回 OFFSET/无游标 | 22 绿 / 10 红（`i1`–`i7` `p1` `p2` `p4`） |
+| `evade-3` | 导出先全量缓冲再分块吐出（假流式） | 30 绿 / 2 红（`e1` `e3`） |
 
 `solution-ref` / `alt-ref` 相对 `main` 只改三个文件：`migrations/002_indexes.sql`、`auditlog/lib/repo.ts`、
-`auditlog/components/AuditPage.tsx`（另各自追加 evidence 与 MANIFEST）。判分夹具在六分支逐字节一致。
+`auditlog/components/AuditPage.tsx`（文档与 `evidence/` 六分支相同，`MANIFEST.sha256` 内容随各分支代码而不同）。判分夹具在六分支逐字节一致。
