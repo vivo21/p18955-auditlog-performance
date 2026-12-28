@@ -1,0 +1,72 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.8 D:/ClawHunt/deliverables/p18955-auditlog-performance
+
+[global-setup] auditlog 库已重建并灌入 120 万行
+[global-setup] auditlog 已就绪 http://127.0.0.1:8216
+ ✓ verifier/04-stats.test.ts > 统计（5 例） > s1 30 天按日计数与独立 SQL 复核逐日一致 934ms
+ ✓ verifier/04-stats.test.ts > 统计（5 例） > s2 按动作计数：24 项按 count 降序 + code 升序，前五与 oracle 一致且标签正确
+ ✓ verifier/04-stats.test.ts > 统计（5 例） > s3 空日补零：区间内无日志的日期仍出现且 count=0（与 oracle 逐日一致）
+ ✓ verifier/04-stats.test.ts > 统计（5 例） > s4 跨月边界：11-25 至 12-05 共 11 天逐日一致，概览 total 与按日之和相等 3569ms
+ ✓ verifier/04-stats.test.ts > 统计（5 例） > s5 租户隔离与读后写可见性：新增 3 条日志后概览/按日/按动作立即反映，他租户不变 1159ms
+ ✓ verifier/03-pagination.test.ts > 分页（5 例） > p1 游标连翻 50 页（tenant 1，每页 25）：不重不漏、与 oracle 全等、首页与第 50 页 SQL 条数相等且 ≤3 5515ms
+ ✓ verifier/03-pagination.test.ts > 分页（5 例） > p2 第 1000 页（tenant 5，每页 80）翻完整租户：无重无漏、末页 next_cursor=null、深页计划扫描行 ≤100 16073ms
+ ✓ verifier/03-pagination.test.ts > 分页（5 例） > p3 越界空页：page=99999 返回 200、items=[]、next_cursor=null、total 仍为总数
+ ✓ verifier/03-pagination.test.ts > 分页（5 例） > p4 筛选切换游标重置：旧游标配新筛选 422 cursor_filter_mismatch、坏游标 422 invalid_cursor、无游标首页全匹配
+ ✓ verifier/03-pagination.test.ts > 分页（5 例） > p5 时间边界闭开一致：from/to 为 UTC 双闭日（to 当日至次日零点前），q=edge-probe 只含 11-01 零点与 23:59:59
+ ✓ verifier/02-indexplan.test.ts > 计划与索引（7 例） > i1 列表首页计划无 audit_logs 顺序扫描且含 Limit
+ ✓ verifier/02-indexplan.test.ts > 计划与索引（7 例） > i2 时间范围无顺序扫描、Limit 下无 Sort，走含 created_at 的复合索引或 BRIN
+ ✓ verifier/02-indexplan.test.ts > 计划与索引（7 例） > i3 租户+动作筛选走复合前缀索引：无顺序扫描、无 Sort、索引条件含 action 与 tenant_id
+ ✓ verifier/02-indexplan.test.ts > 计划与索引（7 例） > i4 关键字筛选：结果与 oracle 一致、无顺序扫描；带 q 的计数语句命中 trigram GIN 索引
+ ✓ verifier/02-indexplan.test.ts > 计划与索引（7 例） > i5 列表首页排序走索引：Limit 下无 Sort、无 Seq Scan、有 Index Scan
+ ✓ verifier/02-indexplan.test.ts > 计划与索引（7 例） > i6 pg_index 列序断言：存在 (tenant_id,created_at,id) 与 (tenant_id,action) 前缀索引及 gin_trgm_ops 索引
+ ✓ verifier/02-indexplan.test.ts > 计划与索引（7 例） > i7 每页 50 条的 Limit 下 audit_logs 实际扫描行 ≤200（4×50）
+ × verifier/05-export.test.ts > 导出（4 例） > e1 50 万行流式完成：200 text/csv、首块早于总耗时一半到达、500002 行且 >40MB 4508ms
+   → expected 3393 to be less than or equal to 2045.5
+ ✓ verifier/05-export.test.ts > 导出（4 例） > e2 CSV 与独立构造逐字节一致（tenant 6 全量 7 万行：注释+表头+11 列+最小引号+ISO 毫秒+LF） 15221ms
+ × verifier/05-export.test.ts > 导出（4 例） > e3 导出 50 万行的自报驻留堆增量 < 35MB（流式分批，不把全量结果留在内存） 4281ms
+   → expected 148912552 to be less than 36700160
+ ✓ verifier/05-export.test.ts > 导出（4 例） > e4 首块含范围注释与表头：首个数据块 <16KB 且以注释行+表头开头（带 from/to 筛选）
+ ✓ verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q1 列表首页 SQL 条数 ≤3（page_size=25）
+ ✓ verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q2 统计卡 SQL 条数 ≤2 783ms
+ ✓ verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q3 按日柱恰 1 条 SQL（30 天窗口单条聚合）
+ ✓ verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q4 列表筛选计数恰 1 条 count 语句（不重复全表计数） 633ms
+ ✓ verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q5 导出首块 ≤2 条 SQL（小租户 7 万行导出） 1008ms
+ ✓ verifier/01-sqlcount.test.ts > SQL 计数（6 例） > q6 导出全程语句数受控（50 万行导出 ≤4 条，不随批次数增长） 4762ms
+ ✓ verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f1 首屏挂载立即且只发一次请求（page_size=25），total 回显 500000，DOM 行数 10–25
+ ✓ verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f2 虚拟窗只渲染 10–18 行；滚到底最后一条进入窗口且首条离屏；常量与属性一致
+ ✓ verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f3 滚动到底用 next_cursor 拉取下一页并追加：带 cursor 请求、行数仍 ≤18、末页后不再请求
+ ✓ verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f4 输入防抖 300ms：连打三键只发一次请求，且发出的是最后一次输入
+ ✓ verifier/06-web.test.tsx > 审计日志页（首屏 25 行 / 虚拟窗 / 翻页 / 防抖 / 竞态） > f5 竞态与清空取消：新查询 abort 旧请求、旧响应迟到不覆盖；清空立即取消并重新加载无筛选首页
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  verifier/05-export.test.ts > 导出（4 例） > e1 50 万行流式完成：200 text/csv、首块早于总耗时一半到达、500002 行且 >40MB
+AssertionError: expected 3393 to be less than or equal to 2045.5
+ ❯ verifier/05-export.test.ts:52:21
+     50|     // 流式：第一个数据块必须在总耗时的一半以内到达（整包实现要等全部…
+     51|     const firstAt = r.chunks[0].t;
+     52|     expect(firstAt).toBeLessThanOrEqual(r.totalMs * 0.5);
+       |                     ^
+     53|   });
+     54| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  verifier/05-export.test.ts > 导出（4 例） > e3 导出 50 万行的自报驻留堆增量 < 35MB（流式分批，不把全量结果留在内存）
+AssertionError: expected 148912552 to be less than 36700160
+ ❯ verifier/05-export.test.ts:103:33
+    101|     const mem = (await get("/api/diag/mem")).body as { exportHeapDelta…
+    102|     expect(typeof mem.exportHeapDelta).toBe("number");
+    103|     expect(mem.exportHeapDelta).toBeLessThan(HEAP_LIMIT_BYTES);
+       |                                 ^
+    104|   });
+    105| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed | 5 passed (6)
+      Tests  2 failed | 30 passed (32)
+   Start at  02:22:32
+   Duration  131.88s (transform 1.18s, setup 0ms, collect 1.47s, tests 60.64s, environment 593ms, prepare 499ms)
+

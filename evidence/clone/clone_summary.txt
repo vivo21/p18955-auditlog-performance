@@ -1,0 +1,19 @@
+# 全新空目录克隆复验记录（p18955）
+
+克隆源：本仓库 `main` 提交 `33d87cedfeb2af6e7aa2a34ca31bff9290f0ca63`（代码 + 夹具 + 首轮证据）。
+目录：`D:/ClawHunt/var/audit_p18955/clone_main`（空目录 `git clone --branch main`）。
+说明：克隆完成后仅在本仓库追加文档与清单文件，受控代码、夹具、补丁未再改动。
+
+| 步骤 | 命令 | 结果 | 原始日志 |
+| --- | --- | --- | --- |
+| 1 | `npm ci --no-audit --no-fund` | exit 0，added 175 packages in 33s | `npm_ci.txt:3` |
+| 1b | `npm ci --offline --no-audit --no-fund`（另一空克隆 `patchcheck`） | exit 0，added 175 packages in 37s（离线缓存可用） | `npm_ci_offline.txt:3-4` |
+| 2 | `NEXT_TELEMETRY_DISABLED=1 npm run build`（main） | build_exit=0 | `build_main.txt:43` |
+| 3 | `npx vitest run --config vitest.config.ts --reporter=verbose`（main 基线） | 27 failed / 5 passed；绿：s3 p3 e2 q5 q6 | `baseline_main.txt:687-692` |
+| 4 | 补丁适用性（另一空克隆 `patchcheck`） | `alt/fix.patch` check OK；`solution/opt.patch` 应用后代码树与 `origin/solution-ref` 差 0 行、与 `origin/alt-ref` 差 4 行；`evade-1/2/3.patch` 在参考解树上 check 全 OK；evade 补丁在 main 树上按预期不适用（基座是 solution-ref） | `patch_check.txt:1-23` |
+| 5 | 在克隆内 `git apply solution/opt.patch` 后重编（先把旧 `.next` 移出目录，见下） | build_exit=0 | `build_solution.txt:43` |
+| 6 | 再次 `npx vitest run --config vitest.config.ts --reporter=verbose` | **32 passed (32)**，154.19s，vitest_exit=0 | `solution_patch.txt:40-45` |
+
+环境注记：本机沙箱的 `node-safe-delete` 垫片会把 `next build` 清理旧 `.next` 的操作送进 D 盘回收站；
+回收站体积大时该操作 15s 超时（`[safe-delete] ... ETIMEDOUT`），与题包本身无关。
+复验时在重编前执行 `mv auditlog/.next ../.next_main_built_1`（等价于干净目录重编），未改任何受控文件。
